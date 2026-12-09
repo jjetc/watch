@@ -440,6 +440,7 @@ route();
 const qp = new URLSearchParams(location.search);
 if (qp.get('v')) play({id: qp.get('v'), title: qp.get('t') || '', ch: ''});
 else if (qp.get('list')) play(null, qp.get('list'));
+if (qp.get('q')) { $('q').value = qp.get('q'); $('sForm').requestSubmit(); }
 }
 </script>
 </body>
