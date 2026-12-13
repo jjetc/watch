@@ -10,6 +10,8 @@ Hardware facts about the owner's PC, so nobody has to ask again.
 | Storage | 1 TB SSD |
 
 ## Goal
+The AI is named **Icarus**. Personality: funny, chill, blunt, hype, calm, smart-mouth, mentor (reads the room). Use: a little bit of everything. Top priority: **as useful and reliable as possible**.
+
 Build my own AI on an **open-source model**, running locally and free, as customizable as possible.
 
 ## What this hardware can do
