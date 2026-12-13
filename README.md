@@ -30,4 +30,4 @@ Every time you change `Modelfile`, run `ollama create icarus -f Modelfile` again
 - [x] Feed it my own documents (drag into chat / Workspace → Knowledge)
 - [x] Web search (DuckDuckGo, free)
 - [ ] Fine-tune it on my own data so the personality is baked in
-- [ ] Voice (talk to it out loud)
+- [x] Voice: talk to him and he talks back (local Whisper + Windows voices)

@@ -7,6 +7,11 @@ $env:DATA_DIR = Join-Path $Root "data"
 New-Item -ItemType Directory -Force -Path $env:DATA_DIR | Out-Null
 $env:OLLAMA_BASE_URL = "http://localhost:11434"
 $env:WEBUI_NAME = "Icarus"
+# Voice: speech-to-text runs locally with Whisper ("small" = good accuracy, fine on CPU).
+# Text-to-speech uses the voices built into Windows/your browser (free, offline).
+# These apply on first launch; after that, change them in Admin Panel -> Settings -> Audio.
+$env:WHISPER_MODEL = "small"
+$env:AUDIO_TTS_ENGINE = ""
 # Only reachable from this PC
 $env:HOST = "127.0.0.1"
 
