@@ -6,10 +6,10 @@ Runs 100% on my PC, free, no account needed. Built on an open-source model throu
 1. **Update the NVIDIA driver** (GeForce app or nvidia.com). RTX 50-series needs a recent driver.
 2. **Install Ollama:** download it from https://ollama.com/download and run the installer.
 3. **Download this repo** (green "Code" button → Download ZIP, or `git clone`), then open Terminal in the folder.
-4. **Download the brain** (pick the one that matches your VRAM; see `MY_SETUP.md`):
+4. **Download the brain** (about 5 GB download):
    ```powershell
-   ollama pull qwen3:14b    # 16 GB card
-   ollama pull qwen3:8b     # 8 GB card (then change FROM in Modelfile to qwen3:8b)
+   ollama pull qwen3:8b     # main model, fits my 8 GB card
+   # optional, smarter but slower: ollama pull qwen3:14b  (then change FROM in Modelfile)
    ```
 5. **Give it its name and personality:** edit `Modelfile` (replace `NAME_ME`, rewrite the personality).
 6. **Build your AI and talk to it:**

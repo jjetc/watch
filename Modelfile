@@ -2,7 +2,7 @@
 # Change the base model to match your GPU:
 #   16 GB VRAM -> qwen3:14b
 #    8 GB VRAM -> qwen3:8b
-FROM qwen3:14b
+FROM qwen3:8b
 
 # Creativity: lower = focused, higher = more creative (0.0 - 1.5)
 PARAMETER temperature 0.8
