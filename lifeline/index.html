@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lifeline</title>
+<meta name="claude:search" content="Lifeline is a text-based life simulator played one year at a time. Press Age to grow up, answer random life events, go to school and university, get jobs and promotions, date, marry, raise kids, buy cars and houses, gamble, commit crimes and see how your life ends, then continue as your child. Bright tomato-red interface with a cartoon avatar that ages with you. A choose-your-path life sim game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fdf1e7,#1a1211);--pan:light-dark(#ffffff,#2a1e1c);--ink:light-dark(#23171a,#f7ebe5);--mut:light-dark(#7a6660,#b9a49d);--line:light-dark(#efdfd3,#3d2c29);--red:#e5473a;--red2:light-dark(#c73527,#ff7a6d);--sun:#ffc233;--teal:light-dark(#11897b,#3cc7b5);--bad:light-dark(#c73527,#ff8a7e);--sky1:light-dark(#ffe2b8,#3b2242);--sky2:light-dark(#ffab86,#221726);--hill:light-dark(#f08a5d,#4a2a3c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;line-height:1.05;margin:0;font-weight:600}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#app{height:100%;display:flex;flex-direction:column}
+header{background:var(--red);color:#fff;display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-left))}
+header h1{font-size:24px;font-weight:700}
+header .who{font-weight:800;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .cash{margin-left:auto;font:600 20px Fredoka,sans-serif;background:#0000002a;padding:4px 12px;border-radius:99px;white-space:nowrap}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(240px,34%) minmax(0,1fr)}
+#hero{position:relative;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2));display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:20px 16px 18px;text-align:center}
+#hero::before{content:"";position:absolute;width:90px;height:90px;border-radius:50%;background:#fff6d6;opacity:.8;top:22px;right:12%}
+#hero::after{content:"";position:absolute;left:-20%;right:-20%;bottom:-60%;height:95%;border-radius:50%;background:var(--hill)}
+#av{position:relative;z-index:1;width:min(260px,80%)}
+#av svg{display:block;width:100%;height:auto}
+#tag{position:relative;z-index:1;color:light-dark(#3b1a10,#fff);margin-top:6px}
+#tag h2{font-size:clamp(24px,3.4vw,34px)}
+#tag p{margin:4px 0 0;font-weight:600;opacity:.95}
+#log{overflow-y:auto;padding:18px clamp(16px,3vw,32px) 24px;scroll-behavior:smooth}
+.yr{margin:0 0 16px}
+.yr h3{font-size:18px;color:var(--red2);margin-bottom:4px}
+.yr p{margin:2px 0;max-width:68ch}
+.yr .good{color:var(--teal);font-weight:700}.yr .bad{color:var(--bad);font-weight:700}.yr .mut{color:var(--mut);font-size:14px}
+#stats{padding-bottom:34px!important;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 18px;padding:12px max(16px,env(safe-area-inset-left));background:var(--pan);border-top:1px solid var(--line)}
+.bar{font-size:14px;font-weight:700}
+.bar div{display:flex;justify-content:space-between}
+.bar i{display:block;height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:3px}
+.bar b{display:block;height:100%;border-radius:99px;transition:width .4s}
+nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;background:var(--red);padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
+nav button{background:none;border:0;color:#fff;font-weight:800;font-size:14px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px}
+nav button:hover{background:#ffffff1f}
+nav svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+nav #ageb{width:78px;height:78px;margin:-30px auto 0;border-radius:50%;background:var(--sun);color:#3b1a10;border:5px solid var(--red);font:700 20px Fredoka,sans-serif;box-shadow:0 4px 0 #0003}
+nav #ageb span{font-size:26px;line-height:.9}
+nav #ageb:hover{background:#ffd45f}
+#ov{position:fixed;inset:0;background:#1a0d0b99;display:flex;align-items:flex-end;justify-content:center;z-index:9;padding:0}
+#ov[hidden]{display:none}
+#sheet{background:var(--bg);width:min(640px,100%);max-height:88%;overflow-y:auto;border-radius:22px 22px 0 0;padding:0 0 20px}
+#sheet .top{position:sticky;top:0;background:var(--red);color:#fff;display:flex;align-items:center;gap:10px;padding:14px 18px;z-index:1}
+#sheet .top h2{font-size:24px;flex:1}
+#sheet .x{background:#0000002a;border:0;color:#fff;width:44px;height:44px;border-radius:50%;font-size:22px}
+#sheet .in{padding:14px 18px}
+#sheet h3{font-size:19px;margin:16px 0 8px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.card p{margin:4px 0}
+.list{display:grid;gap:8px}
+.opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-height:52px}
+.opt:hover:not(:disabled){border-color:var(--red)}
+.opt:disabled{opacity:.45;cursor:default}
+.opt .l{flex:1}.opt small{display:block;color:var(--mut);font-size:13px}
+.opt .r{font-weight:800;white-space:nowrap}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{background:var(--red);color:#fff;border:0;border-radius:99px;padding:10px 18px;min-height:44px;font-weight:800}
+.btn.alt{background:var(--pan);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.evt{font-size:19px;line-height:1.45;margin:6px 0 16px}
+.pic{display:flex;justify-content:center;margin:8px 0}
+.pic svg{width:120px}
+label{display:block;font-weight:800;font-size:14px;margin:10px 0 4px}
+input,select{width:100%;font:16px Nunito,sans-serif;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--pan);color:var(--ink);min-height:46px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.toast{color:var(--mut);font-size:14px;margin:8px 0 0}
+.big{font:600 34px Fredoka,sans-serif;color:var(--red2)}
+@media(max-width:700px){
+ main{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+ #hero{flex-direction:row;justify-content:flex-start;gap:12px;padding:10px 16px;text-align:left}
+ #hero::before{width:50px;height:50px;top:10px}
+ #hero::after{bottom:-140%;height:180%}
+ #av{width:92px;flex:none}
+ #tag h2{font-size:22px}#tag p{font-size:14px}
+ #stats{grid-template-columns:repeat(2,minmax(0,1fr));padding-block:8px;gap:6px 14px}
+ header h1{font-size:20px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header><h1>Lifeline</h1><span class="who" id="hw"></span><span class="cash" id="hc">$0</span></header>
+ <main>
+  <section id="hero"><div id="av"></div><div id="tag"><h2 id="tn"></h2><p id="ts"></p></div></section>
+  <section id="log" aria-live="polite"></section>
+ </main>
+ <div id="stats"></div>
+ <nav>
+  <button data-a="tab" data-x="work"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>Career</button>
+  <button data-a="tab" data-x="assets"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Assets</button>
+  <button id="ageb" data-a="age"><span>+</span>Age</button>
+  <button data-a="tab" data-x="rel"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>People</button>
+  <button data-a="tab" data-x="act"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Activities</button>
+ </nav>
+</div>
+<div id="ov" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<script>
+{
+const KEY='lifeline-save-v1';
+const R=(a,b)=>Math.floor(Math.random()*(b-a+1))+a, pr=p=>Math.random()<p, pick=a=>a[Math.floor(Math.random()*a.length)];
+const cl=v=>Math.max(0,Math.min(100,Math.round(v)));
+const fm=n=>(n<0?'-$':'$')+Math.abs(Math.round(n)).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const el=id=>document.getElementById(id);
+
+const MN=['James','Liam','Noah','Mateo','Elijah','Lucas','Kai','Marcus','Andre','Theo','Omar','Diego','Jalen','Felix','Hugo','Isaac','Malik','Rafael','Owen','Darius','Ezra','Caleb','Tobias','Jonah','Dev','Kenji','Nico','Samuel','Xavier','Reggie'];
+const FN=['Olivia','Amara','Sofia','Maya','Zoe','Imani','Chloe','Aaliyah','Nora','Lucia','Hana','Priya','Jade','Ruby','Leah','Naomi','Isla','Talia','Keisha','Elena','Mila','Grace','Yara','Nina','Ava','Simone','Tessa','Rosa','Bianca','Iris'];
+const LN=['Reid','Carter','Nguyen','Okafor','Silva','Morgan','Patel','Brooks','Kim','Bennett','Alvarez','Hughes','Santos','Ward','Diallo','Fischer','Murphy','Tanaka','Ellis','Rossi','Grant','Mensah','Lopez','Hayes','Banks','Price','Quinn','Duarte','Campbell','Walsh'];
+const PLACES=['Chicago, United States','Atlanta, United States','Seattle, United States','Austin, United States','Toronto, Canada','Vancouver, Canada','Manchester, United Kingdom','London, United Kingdom','Dublin, Ireland','Melbourne, Australia','Kingston, Jamaica','Lagos, Nigeria','São Paulo, Brazil','Mumbai, India','Osaka, Japan','Berlin, Germany','Guadalajara, Mexico','Auckland, New Zealand'];
+const SKIN=['#f6d3b8','#eebd98','#d39a6a','#a86b43','#7a4a2a','#4f2f1c'];
+const HAIR=['#2b1b12','#5a3a22','#8a5a2b','#c98f45','#e3c27a','#1a1a1a','#a2402a'];
+const SHIRT=['#2f7de1','#17998a','#7a4fd1','#e5473a','#f29a1f','#3a3f4a','#d14f8f'];
+const MAJORS=['Computer Science','Business','Nursing','Education','Biology','Engineering','Art','Psychology','Political Science'];
+const ILL=[['the flu',2,.95,150,0],['pneumonia',5,.85,1200,0],['a kidney stone',3,.9,2500,15],['migraines',2,.6,400,10],['an ulcer',3,.8,900,20],['depression',3,.55,1500,13],['high blood pressure',2,.5,600,30],['diabetes',3,.3,2000,25],['arthritis',2,.3,800,50],['heart disease',6,.45,15000,45],['cancer',9,.4,25000,30],['dementia',4,0,5000,65]];
+// title, salary, requirements, ladder
+const PT=[['Dog walker',4000],['Babysitter',5000],['Lifeguard',6500],['Cashier',7000],['Fast food cook',7500]];
+const J=[['Fast food crew',22000,{}],['Retail associate',26000,{}],['Janitor',28000,{}],['Warehouse worker',33000,{}],['Bartender',30000,{age:21}],['Musician',24000,{},1],['Actor',28000,{loo:60},1],['Truck driver',48000,{edu:1}],['Electrician',52000,{edu:1}],['Real estate agent',45000,{edu:1}],['Police officer',55000,{edu:1,hea:50}],['Firefighter',54000,{edu:1,hea:60}],['Journalist',48000,{edu:2}],['Teacher',50000,{edu:2,major:'Education'}],['Graphic designer',55000,{edu:2,major:'Art'}],['Social worker',50000,{edu:2,major:'Psychology'}],['Policy analyst',62000,{edu:2,major:'Political Science'}],['Lab scientist',68000,{edu:2,major:'Biology'}],['Accountant',70000,{edu:2,major:'Business'}],['Nurse',72000,{edu:2,major:'Nursing'}],['Marketing manager',78000,{edu:2,major:'Business'}],['Civil engineer',88000,{edu:2,major:'Engineering'}],['Software engineer',110000,{edu:2,major:'Computer Science'}],['Pilot',125000,{edu:2,sma:65}],['Professor',95000,{grad:'masters',sma:70}],['Psychologist',98000,{grad:'masters',major:'Psychology'}],['Lawyer',150000,{grad:'law'},0,['Associate','Lawyer','Senior partner','Managing partner']],['Doctor',230000,{grad:'med'},0,['Resident','Doctor','Attending physician','Chief of medicine']]];
+const CARS=[['Used hatchback',6500],['Compact sedan',24000],['Pickup truck',42000],['Electric SUV',58000],['Sports car',125000],['Supercar',360000]];
+const HOUSES=[['Studio condo',190000],['Townhouse',360000],['Family home',560000],['Lake cabin',820000],['Beach house',1450000],['Mansion',4800000]];
+const GRAD={law:['Law school',3,45000,'a law degree'],med:['Medical school',4,55000,'a medical degree'],masters:["Master's program",2,30000,"a master's degree"]};
+
+let S=null, T={};
+const P=()=>S.p;
+const uid=()=>S.nid++;
+const nm=sex=>pick(sex==='m'?MN:FN);
+const alive=role=>S.r.filter(r=>r.alive&&(!role||[].concat(role).includes(r.role)));
+const spouse=()=>alive(['Partner','Spouse'])[0];
+function person(role,sex,age,last,o){return Object.assign({id:uid(),role,sex,age,first:nm(sex),last,rel:R(55,90),alive:true,loo:R(15,100),sma:R(15,100)},o||{})}
+function log(t,c){S.log[S.log.length-1].l.push([t,c||''])}
+function st(k,d){P()[k]=cl(P()[k]+d)}
+function once(k){if(S.used[k])return false;S.used[k]=1;return true}
+function cost(n){const p=P();if(p.age<18)return true;if(p.money<n){note("You can't afford that.");return false}p.money-=n;return true}
+function note(t){const n=el('nt');if(n){n.textContent=t}else{log(t,'mut');render()}}
+
+/* ---------- new life ---------- */
+function baseP(o){return Object.assign({hap:R(70,100),hea:R(75,100),sma:R(10,100),loo:R(10,100),karma:50,money:0,debt:0,edu:0,major:null,grad:null,sch:null,grades:50,uni:null,job:null,ret:0,ill:[],jail:0,wealth:R(1,5),skin:pick(SKIN),hair:pick(HAIR),shirt:pick(SHIRT),beard:pr(.4),fame:0,crimes:0,age:0},o)}
+function newLife(f){
+ S={v:1,nid:1,gen:1,p:null,r:[],a:[],log:[{a:0,l:[]}],q:[],done:{},used:{},dead:null};
+ S.p=baseP({first:f.first,last:f.last,sex:f.sex,place:f.place});
+ const mom=person('Mother','f',R(20,40),f.last),dad=person('Father','m',0,f.last);dad.age=mom.age+R(-3,6);
+ S.r.push(mom,dad);
+ for(let i=R(0,2);i>0;i--){const sx=pr(.5)?'m':'f';S.r.push(person(sx==='m'?'Brother':'Sister',sx,R(1,9),f.last))}
+ const p=P();
+ log(`You were born a ${p.sex==='m'?'boy':'girl'} in ${p.place}.`);
+ log(`Your mother is ${mom.first} ${mom.last} (${mom.age}) and your father is ${dad.first} ${dad.last} (${dad.age}).`);
+ log(['Your family struggles to make ends meet.','Your family gets by, just about.','Your family is comfortably middle class.','Your family is well off.','Your family is wealthy.'][p.wealth-1],'mut');
+ closeSheet();save();render();
+}
+function heir(id){
+ const old=S, k=old.r.find(r=>r.id===id); if(!k)return;
+ const wealth=netWorth();
+ S={v:1,nid:old.nid,gen:old.gen+1,p:null,r:[],a:[],log:[{a:k.age,l:[]}],q:[],done:{},used:{},dead:null};
+ S.p=baseP({first:k.first,last:k.last,sex:k.sex,place:old.p.place,age:k.age,sma:k.sma,loo:k.loo,hea:R(70,100),wealth:Math.min(5,Math.max(1,Math.round(Math.log10(Math.max(wealth,1000))-2)))});
+ const p=P();
+ if(k.age>=5&&k.age<18){p.sch=k.age<11?'Elementary school':k.age<14?'Middle school':'High school'}
+ if(k.age>=18)p.edu=1;
+ const pa=old.r.find(r=>r.alive&&(r.role==='Spouse'||r.role==='Partner'));
+ if(pa)S.r.push(Object.assign({},pa,{role:pa.sex==='f'?'Mother':'Father',rel:R(50,90)}));
+ const dead={id:uid(),role:old.p.sex==='f'?'Mother':'Father',sex:old.p.sex,first:old.p.first,last:old.p.last,age:old.p.age,alive:false,rel:80};S.r.push(dead);
+ for(const s of old.r.filter(r=>r.alive&&(r.role==='Son'||r.role==='Daughter')&&r.id!==id))S.r.push(Object.assign({},s,{role:s.sex==='m'?'Brother':'Sister'}));
+ const inh=Math.max(0,Math.round(wealth*.8));
+ p.money=k.age>=18?inh:0; T.trust=k.age<18?inh:0; p.trust=T.trust;
+ log(`You are ${p.first} ${p.last}, child of ${old.p.first}, who died at ${old.p.age}. Generation ${S.gen}.`);
+ if(inh>0)log(k.age>=18?`You inherited ${fm(inh)} after estate taxes.`:`${fm(inh)} is held in trust for you until you turn 18.`,'good');
+ closeSheet();save();render();
+}
+
+/* ---------- aging ---------- */
+function ageUp(){
+ if(!S||S.dead)return;
+ if(S.q.length){showEvent();return}
+ const p=P();S.used={};p.age++;S.log.push({a:p.age,l:[]});
+ yearRel();yearBody();
+ if(p.jail)yearJail();else{yearSchool();yearJob()}
+ yearMoney();milestones();
+ if(!deathCheck()&&!p.jail)randomEvents();
+ save();render();
+ if(S.dead)showDeath();else if(S.q.length)showEvent();
+}
+function yearRel(){
+ const p=P();
+ for(const r of S.r){
+  if(!r.alive)continue;r.age++;r.rel=cl(r.rel-R(0,4));
+  if(r.role==='Pet'){if(r.age>=r.life||(r.age>=r.life-3&&pr(.3))){r.alive=false;log(`Your ${r.sp.toLowerCase()} ${r.first} passed away.`,'bad');st('hap',-8)}continue}
+  if((r.role==='Partner'||r.role==='Spouse')&&r.rel<20&&pr(.35)){r.alive=false;r.role='Ex';st('hap',-10);log(`${r.first} left you. It's over.`,'bad');continue}
+  const dp=r.age<55?.002:((r.age-55)/38)**3*.6+.01;
+  if(pr(dp)){
+   r.alive=false;log(`Your ${r.role.toLowerCase()} ${r.first} died at age ${r.age}.`,'bad');st('hap',-Math.round(r.rel/6));
+   if((r.role==='Mother'||r.role==='Father')&&p.age>=18&&pr(.6)){const g=R(2,40)*1000*p.wealth;p.money+=g;log(`You inherited ${fm(g)} from ${r.first}.`,'good')}
+  }
+ }
+ const mom=alive('Mother')[0];
+ if(p.age<14&&mom&&mom.age<42&&pr(.07)){const sx=pr(.5)?'m':'f';const b=person(sx==='m'?'Brother':'Sister',sx,0,p.last);S.r.push(b);log(`Your mother gave birth to your ${sx==='m'?'brother':'sister'}, ${b.first}.`,'good')}
+ for(const k of alive(['Son','Daughter']))if(k.age===18)log(`Your ${k.role.toLowerCase()} ${k.first} turned 18 and moved out.`);
+}
+function yearBody(){
+ const p=P();
+ if(p.age>45)st('hea',-R(0,3));if(p.age>70)st('hea',-R(1,4));
+ if(p.age>35)st('loo',-R(0,2));if(p.age<18&&pr(.3))st('loo',R(-2,3));
+ if(p.age>=6&&p.age<23&&pr(.4))st('sma',R(0,2));
+ for(const i of [...p.ill]){st('hea',-i.s);st('hap',-Math.ceil(i.s/2));if(pr(i.c>=.5?i.c*.6:.05)){p.ill.splice(p.ill.indexOf(i),1);log(`You recovered from ${i.n}.`,'good')}}
+ const ip=.03+(p.age>40?(p.age-40)/350:0)+(p.hea<40?.06:0);
+ if(p.age>2&&pr(ip))getIll();
+ let h=R(-4,4);if(p.money<0&&p.age>=18)h-=4;if(alive('Spouse').length)h+=2;if(p.jail)h-=8;if(p.hap<40)h+=2;st('hap',h);
+}
+function getIll(){
+ const p=P(),c=ILL.filter(i=>p.age>=i[4]&&!p.ill.some(x=>x.n===i[0]));if(!c.length)return;
+ const i=pick(c);p.ill.push({n:i[0],s:i[1],c:i[2],cost:i[3]});
+ log(`You were diagnosed with ${i[0]}. See a doctor in Activities.`,'bad');
+}
+function yearSchool(){
+ const p=P(),k=['Elementary school','Middle school','High school'];
+ if(p.age===5&&!p.sch){p.sch=k[0];p.grades=R(45,80);log('You started elementary school.')}
+ else if(k.includes(p.sch)){
+  if(p.age>=18){p.sch=null;if(p.grades>=30){p.edu=1;log('You graduated from high school!','good');st('hap',8)}else log("You didn't earn enough credits to graduate high school. A GED is still an option.",'bad')}
+  else{const s=p.age<11?k[0]:p.age<14?k[1]:k[2];if(s!==p.sch){p.sch=s;log(`You started ${s.toLowerCase()}.`)}}
+ }
+ if(k.includes(p.sch))p.grades=cl(p.grades+(p.sma-50)/10+R(-7,7));
+ if(p.uni){
+  p.grades=cl(p.grades+(p.sma-50)/10+R(-6,6));st('sma',R(1,3));p.uni.left--;
+  if(p.uni.left<=0){
+   const u=p.uni;p.uni=null;p.sch=null;
+   if(u.t==='uni'){p.edu=2;p.major=u.major;log(`You graduated from university with a degree in ${u.major}${p.grades>85?', with honors':''}!`,'good')}
+   else{p.edu=3;p.grad=u.t;log(`You graduated with ${GRAD[u.t][3]}!`,'good')}
+   st('hap',10);
+  }
+ }
+}
+function yearJob(){
+ const p=P(),j=p.job;if(!j)return;
+ j.yrs++;j.perf=cl(j.perf+(p.sma-50)/25+R(-6,6));
+ if(!j.pt&&j.yrs>=2&&j.perf>68&&j.lvl<3&&pr(.45)){j.lvl++;j.sal=Math.round(j.sal*1.3);j.perf-=15;log(`You were promoted to ${jt(j)}! Salary is now ${fm(j.sal)}.`,'good');st('hap',6)}
+ else if(j.perf<18&&pr(.4)){log(`You were fired from your job as ${jt(j)}.`,'bad');p.job=null;st('hap',-10);return}
+ if(j.big&&pr(.05)){j.sal=Math.round(j.sal*3);p.fame=cl(p.fame+30);log(`Big break! Your career took off and your pay tripled.`,'good');st('hap',12)}
+ if(j.pt&&p.age>=18&&!p.sch&&pr(.3))log('Tip: you could look for a full-time job now.','mut');
+}
+function yearJail(){
+ const p=P();p.jail--;
+ if(p.jail<=0){p.jail=0;log('You were released from prison.','good');st('hap',10)}
+ else log(`${p.jail} year${p.jail>1?'s':''} left on your sentence.`);
+}
+function yearMoney(){
+ const p=P();let inc=0,out=0;
+ if(p.job&&!p.jail)inc+=Math.round(p.job.sal*(p.job.pt?.92:.72));
+ if(p.ret)inc+=p.ret;
+ if(p.age>=18&&!p.jail){
+  const own=S.a.some(a=>a.k==='h'),home=!own&&p.age<=22&&alive(['Mother','Father']).length;
+  out+=own?7000:home?2500:15000;
+  out+=S.a.filter(a=>a.k==='c').length*1500;
+  out+=alive(['Son','Daughter']).filter(r=>r.age<18).length*9000;
+  out+=alive('Pet').length*600;
+ }
+ if(p.debt>0){p.debt=Math.round(p.debt*1.04);if(inc>0){const pay=Math.min(p.debt,Math.round(inc*.12)+2000);p.debt-=pay;out+=pay;if(!p.debt)log('You paid off your student loans!','good')}}
+ for(const a of S.a){
+  a.v=a.k==='c'?Math.round(a.v*.87):Math.round(a.v*(1+R(-4,8)/100));
+  if(a.owed>0){a.owed=Math.round(a.owed*1.045);const pay=Math.min(a.owed,Math.round(a.price*.085));a.owed-=pay;out+=pay;if(!a.owed)log(`You paid off the mortgage on your ${a.n.toLowerCase()}.`,'good')}
+ }
+ p.money+=inc-out;
+ if(p.age===18&&p.trust){p.money+=p.trust;log(`Your trust fund of ${fm(p.trust)} was released to you.`,'good');p.trust=0}
+ if(p.age>=18&&(inc||out))log(`Income ${fm(inc)} · expenses ${fm(out)}`,'mut');
+}
+function milestones(){
+ const p=P(),m={1:`You said your first word: "${pick(['mama','dada','no','dog','cookie','uh-oh'])}".`,2:'You took your first wobbly steps.',3:'You learned to ride a tricycle.',13:'You are officially a teenager.',18:'You are now an adult. Jobs, university and the world are open to you.',21:'You can now legally drink everywhere you might live.',65:'You reached retirement age.'};
+ if(m[p.age])log(m[p.age]);
+ if(p.age===16&&!p.jail)S.q.push({id:'drive',d:{}});
+ if(p.age>=65&&alive(['Son','Daughter']).some(k=>k.age>=25)&&pr(.25)){log('Your grandchildren came to visit. You spoiled them rotten.','good');st('hap',6)}
+ if(p.age>=30&&p.age<=70&&pr(.01)){const g=R(5,80)*1000;p.money+=g;log(`A distant relative left you ${fm(g)} in their will.`,'good')}
+ if(p.sch&&p.age>=6&&p.age<18&&pr(.18)){const sx=pr(.5)?'m':'f';const f=person('Friend',sx,p.age+R(-1,1),pick(LN),{rel:R(50,75)});S.r.push(f);log(`You became friends with ${f.first} at school.`,'good')}
+}
+function deathCheck(){
+ const p=P();let c=null;
+ if(p.hea<=0)c=p.ill.length?`complications from ${p.ill[p.ill.length-1].n}`:'failing health';
+ else{const b=p.age<50?.0008:((p.age-50)/45)**3*.55,h=p.hea<25?.12:0;
+  if(pr(b+h))c=p.age>82?'old age':p.ill.length?`complications from ${pick(p.ill).n}`:pick(['a heart attack','a stroke','old age']);
+  else if(p.age>15&&pr(.0015))c=pick(['a car accident','a skydiving mishap','a fall down the stairs','severe food poisoning'])}
+ if(c){S.dead={c,age:p.age};S.q=[];log(`You died at age ${p.age} from ${c}.`,'bad');return true}
+ return false;
+}
+function netWorth(){const p=P();return p.money-p.debt+S.a.reduce((s,a)=>s+a.v-(a.owed||0),0)}
+
+/* ---------- random events ---------- */
+const E=[
+ {id:'instr',a:5,b:12,p:.18,once:1,t:()=>'Your parents ask if you want to learn an instrument.',ch:[['Piano',()=>{st('sma',4);st('hap',2);log('You started piano lessons.')}],['Guitar',()=>{st('hap',4);log('You started guitar lessons.')}],['No thanks',()=>{st('hap',1);log('You said no to music lessons.')}]]},
+ {id:'bully',a:6,b:15,p:.2,c:()=>P().sch,init:()=>({n:nm(pr(.5)?'m':'f')}),t:d=>`A kid named ${d.n} keeps shoving you in the hallway.`,ch:[['Shove them back',d=>{if(pr(.5)){st('hap',5);log(`You stood up to ${d.n}. They backed off.`,'good')}else{st('hea',-6);st('hap',-4);log(`${d.n} beat you up.`,'bad')}}],['Tell a teacher',d=>{st('hap',2);log(`You told a teacher about ${d.n}. They got detention.`)}],['Ignore it',()=>{st('hap',-4);log('You put up with it. It still stings.')}]]},
+ {id:'cash',a:6,b:80,p:.06,init:()=>({m:R(20,300)}),t:d=>`You found ${fm(d.m)} lying on the sidewalk.`,ch:[['Keep it',d=>{P().money+=d.m;P().karma-=3;log(`You pocketed ${fm(d.m)}.`)}],['Hand it to the police',()=>{P().karma+=5;st('hap',3);log('You turned the money in. You feel good about it.','good')}]]},
+ {id:'candy',a:4,b:9,p:.08,once:1,t:()=>'A stranger in a van offers you candy.',ch:[['Take it',()=>{st('hap',-10);log('Your parents found out and were terrified. You got a long talk about strangers.','bad')}],['Run home',()=>{st('hap',2);log('You ran home and told your parents. Smart.','good')}]]},
+ {id:'fair',a:8,b:16,p:.12,c:()=>P().sch,t:()=>'The school science fair is coming up.',ch:[['Build a baking-soda volcano',()=>{st('sma',2);log('Your volcano erupted on cue. Honorable mention.')}],['Build a robot',()=>{if(P().sma>60){st('sma',5);st('hap',6);log('Your robot won first place!','good')}else{st('hap',-3);log('Your robot caught fire. Small fire. Still.','bad')}}],['Skip it',()=>log('You skipped the science fair.')]]},
+ {id:'cheat',a:10,b:24,p:.12,c:()=>P().sch,t:()=>"Your classmate offers you the answers to tomorrow's exam.",ch:[['Use them',()=>{if(pr(.3)){P().grades=cl(P().grades-20);st('hap',-8);log('You got caught cheating and failed the exam.','bad')}else{P().grades=cl(P().grades+8);P().karma-=4;log('You aced the exam. Nobody noticed.')}}],['Study honestly',()=>{P().grades=cl(P().grades+3);st('sma',2);log('You studied hard on your own.','good')}]]},
+ {id:'talent',a:8,b:17,p:.08,t:()=>'Your school is holding a talent show.',ch:[['Sing',()=>{if(P().loo+R(0,50)>80){st('hap',8);log('The crowd loved you!','good')}else{st('hap',-5);log('Your voice cracked. Everyone laughed.','bad')}}],['Do a comedy bit',()=>{st('hap',pr(.5)?6:-4);log('You did a stand-up set. Mixed reviews.')}],['Watch from the crowd',()=>log('You watched the talent show.')]]},
+ {id:'smoke',a:13,b:17,p:.12,once:1,t:()=>'Some older kids offer you a vape.',ch:[['Try it',()=>{st('hea',-5);st('hap',2);log('You tried it. You coughed for ten minutes.')}],['Decline',()=>{st('hea',1);log('You passed. Good call.','good')}]]},
+ {id:'party',a:15,b:19,p:.14,t:()=>"A friend is throwing a party while their parents are out of town.",ch:[['Go',()=>{st('hap',7);if(pr(.2)){st('hap',-10);log('The police showed up. Your parents grounded you for a month.','bad')}else log('Best night of the year.','good')}],['Stay home',()=>{st('sma',1);log('You stayed home and slept early.')}]]},
+ {id:'prom',a:17,b:17,p:.6,once:1,c:()=>P().sch==='High school'&&!spouse(),init:()=>({n:nm(P().sex==='m'?'f':'m')}),t:d=>`${d.n} asked you to prom.`,ch:[['Say yes',d=>{st('hap',8);log(`You went to prom with ${d.n}. Great night.`,'good')}],['Say no',d=>log(`You turned ${d.n} down.`)]]},
+ {id:'drive',a:99,b:99,p:0,t:()=>"You're 16. Want to take your driving test?",ch:[['Take the test',()=>{if(pr(.45+P().sma/250)){P().lic=1;st('hap',6);log('You passed your driving test!','good')}else{st('hap',-4);log('You failed your driving test. Try again next year in Activities.','bad')}}],['Not yet',()=>log('You decided to wait on driving.')]]},
+ {id:'pet',a:8,b:70,p:.05,init:()=>({sp:pick(['dog','cat'])}),t:d=>`A stray ${d.sp} follows you home.`,ch:[['Keep it',d=>{addPet(d.sp==='dog'?'Dog':'Cat',R(1,4));st('hap',6)}],['Take it to a shelter',d=>{P().karma+=2;log(`You brought the ${d.sp} to a shelter.`)}]]},
+ {id:'viral',a:14,b:45,p:.04,t:()=>'You filmed something hilarious on your phone.',ch:[['Post it',()=>{if(pr(.3)){P().fame=cl(P().fame+20);st('hap',8);log('It went viral! Millions of views.','good')}else log('It got 14 likes.')}],['Keep it to yourself',()=>log('You kept the video to yourself.')]]},
+ {id:'volunteer',a:14,b:85,p:.06,t:()=>'A local charity asks if you can help out this weekend.',ch:[['Food bank',()=>{P().karma+=6;st('hap',4);log('You spent the weekend at the food bank.','good')}],['Animal shelter',()=>{P().karma+=6;st('hap',5);log('You walked shelter dogs all weekend.','good')}],['No time',()=>log('You said you were busy.')]]},
+ {id:'tattoo',a:18,b:45,p:.05,t:()=>'Your friend dares you to get a tattoo.',ch:[['Get a small one',()=>{st('hap',4);log('You got a small tattoo. You love it.')}],['Get their name on your arm',()=>{st('hap',2);st('loo',-3);log("You tattooed your friend's name on your arm. Bold.")}],['No way',()=>log('You declined the tattoo.')]]},
+ {id:'mug',a:16,b:85,p:.03,c:()=>!P().jail,init:()=>({m:R(40,400)}),t:()=>'A mugger corners you and demands your wallet.',ch:[['Hand it over',d=>{P().money-=d.m;st('hap',-5);log(`You lost ${fm(d.m)} to a mugger.`,'bad')}],['Fight back',()=>{if(pr(.4)){st('hap',6);log('You fought off the mugger!','good')}else{st('hea',-15);log('The mugger beat you badly.','bad')}}],['Run',()=>{if(pr(.6))log('You got away.');else{st('hea',-8);log('You tripped and got hurt.','bad')}}]]},
+ {id:'credit',a:18,b:70,p:.08,c:()=>P().job&&!P().job.pt,init:()=>({n:nm(pr(.5)?'m':'f')}),t:d=>`Your coworker ${d.n} took credit for your project in a meeting.`,ch:[['Call them out',()=>{if(pr(.5)){P().job.perf=cl(P().job.perf+10);log('Your boss saw the truth. Respect earned.','good')}else{P().job.perf=cl(P().job.perf-8);log('It looked petty. Your boss was not impressed.','bad')}}],['Report it to HR',()=>{P().job.perf=cl(P().job.perf+4);log('HR looked into it. Credit restored, quietly.')}],['Let it go',()=>{st('hap',-5);log('You let it slide. It bugs you.')}]]},
+ {id:'hunter',a:24,b:60,p:.06,c:()=>P().job&&!P().job.pt&&P().sma>55,t:()=>'A recruiter offers you a similar role at a rival company for 20% more.',ch:[['Accept',()=>{const j=P().job;j.sal=Math.round(j.sal*1.2);j.perf=60;j.yrs=0;log(`You switched companies. New salary ${fm(j.sal)}.`,'good')}],['Stay loyal',()=>{P().job.perf=cl(P().job.perf+5);log('You stayed where you are.')}]]},
+ {id:'lend',a:20,b:80,p:.06,c:()=>P().money>3000&&alive(['Friend','Brother','Sister']).length,init:()=>{const f=pick(alive(['Friend','Brother','Sister']));return{id:f.id,n:f.first,m:R(5,30)*100}},t:d=>`${d.n} asks to borrow ${fm(d.m)}.`,ch:[['Lend it',d=>{P().money-=d.m;const f=S.r.find(r=>r.id===d.id);if(f)f.rel=cl(f.rel+12);if(pr(.55)){P().money+=d.m;log(`${d.n} paid you back.`,'good')}else log(`${d.n} never paid you back.`,'bad')}],['Say no',d=>{const f=S.r.find(r=>r.id===d.id);if(f)f.rel=cl(f.rel-10);log(`You told ${d.n} no.`)}]]},
+ {id:'crypto',a:20,b:70,p:.04,c:()=>P().money>2000,init:()=>({m:Math.round(Math.min(P().money*.25,20000))}),t:d=>`A coworker swears a new coin called ${pick(['MoonGoat','ZapCash','HodlBear'])} is about to explode. Invest ${fm(d.m)}?`,ch:[['Invest',d=>{if(pr(.3)){const g=d.m*R(2,8);P().money+=g-d.m;log(`It mooned! You cashed out ${fm(g)}.`,'good')}else{P().money-=d.m;log(`It crashed to zero. You lost ${fm(d.m)}.`,'bad')}}],['Pass',()=>log('You passed on the coin.')]]},
+ {id:'meet',a:18,b:55,p:.08,c:()=>!spouse(),init:()=>({sx:P().sex==='m'?(pr(.9)?'f':'m'):(pr(.9)?'m':'f')}),t:d=>`You keep bumping into a cute ${d.sx==='m'?'guy':'woman'} at your coffee shop.`,ch:[['Ask them out',d=>{if(pr(.35+P().loo/200)){const n=person('Partner',d.sx,P().age+R(-4,4),pick(LN),{rel:R(60,85)});S.r.push(n);st('hap',8);log(`You started dating ${n.first} ${n.last}.`,'good')}else{st('hap',-4);log('They said they were seeing someone.','bad')}}],['Just smile',()=>log('You smiled and went back to your coffee.')]]},
+ {id:'baby',a:24,b:44,p:.18,c:()=>alive('Spouse').length&&alive(['Son','Daughter']).length<4,t:()=>'Your spouse wants to talk about having a baby.',ch:[['Let\'s do it',()=>{if(pr(.65))newKid();else log("You tried for a baby this year, but it didn't happen.")}],['Not now',()=>{const s=alive('Spouse')[0];s.rel=cl(s.rel-6);log('You said not yet.')}]]},
+ {id:'mid',a:40,b:52,p:.15,once:1,t:()=>'You feel a midlife crisis coming on.',ch:[['Buy a flashy car',()=>{if(P().money>=60000){P().money-=60000;S.a.push({id:uid(),k:'c',n:'Convertible',price:60000,v:60000,owed:0});st('hap',10);log('You bought a red convertible.','good')}else{st('hap',-3);log("You couldn't afford the car. You leased a moped.")}}],['Take up marathon running',()=>{st('hea',8);st('loo',3);log('You started running marathons.','good')}],['Dye your hair',()=>{st('loo',2);st('hap',3);log('You dyed your hair a bold new color.')}]]},
+ {id:'noise',a:20,b:90,p:.05,t:()=>"Your neighbour's dog barks all night.",ch:[['Knock on their door',()=>{if(pr(.6))log('They apologised and bought a bark collar.','good');else{st('hap',-3);log('They slammed the door in your face.')}}],['Buy earplugs',()=>log('Earplugs. Peace at last.')],['Call the city',()=>log('The city sent a warning letter.')]]},
+ {id:'wallet',a:16,b:85,p:.04,init:()=>({m:R(100,900)}),t:d=>`You find a lost wallet with ${fm(d.m)} and an ID inside.`,ch:[['Return it all',()=>{P().karma+=8;st('hap',4);log('You returned the wallet. The owner cried with relief.','good')}],['Keep the cash',d=>{P().money+=d.m;P().karma-=8;log(`You kept ${fm(d.m)} and dropped the wallet in a mailbox.`)}]]},
+ {id:'fall',a:70,b:110,p:.15,t:()=>"You've been feeling unsteady on your feet.",ch:[['Start physical therapy ($2,000)',()=>{P().money-=2000;st('hea',6);log('Physical therapy helped a lot.','good')}],['Ignore it',()=>{if(pr(.4)){st('hea',-15);log('You slipped in the shower and broke your hip.','bad')}else log('You managed fine.')}]]},
+ {id:'lotto',a:18,b:90,p:.03,t:()=>'Your friends are pooling money for a big lottery draw. Chip in $50?',ch:[['Chip in',()=>{P().money-=50;if(pr(.02)){const g=R(50,400)*1000;P().money+=g;log(`Your pool won! Your share is ${fm(g)}.`,'good');st('hap',15)}else log('No luck this time.')}],['Pass',()=>log('You sat this one out.')]]},
+ {id:'storm',a:18,b:90,p:.03,c:()=>S.a.some(a=>a.k==='h'),t:()=>'A storm tore part of the roof off your house.',ch:[['Pay for repairs ($12,000)',()=>{P().money-=12000;log('Your roof is fixed.')}],['Patch it yourself',()=>{if(pr(.5))log('Your patch job held up.','good');else{const h=S.a.find(a=>a.k==='h');h.v=Math.round(h.v*.85);log('Water damage lowered your home value.','bad')}}]]},
+];
+const EV=Object.fromEntries(E.map(e=>[e.id,e]));
+function randomEvents(){
+ const p=P();let n=0;
+ const ok=E.filter(e=>p.age>=e.a&&p.age<=e.b&&(!e.once||!S.done[e.id])&&(!e.c||e.c())).sort(()=>Math.random()-.5);
+ for(const e of ok){if(n>=2)break;if(pr(e.p)){S.q.push({id:e.id,d:e.init?e.init():{}});if(e.once)S.done[e.id]=1;n++}}
+}
+function showEvent(){
+ const q=S.q[0];if(!q)return;const e=EV[q.id];
+ sheet(`Age ${P().age}`,`<div class="pic">${avatar(P())}</div><p class="evt">${esc(e.t(q.d))}</p><div class="list">${e.ch.map((c,i)=>`<button class="opt" data-a="ch" data-x="${i}"><span class="l">${esc(c[0])}</span></button>`).join('')}</div>`,true);
+}
+function choose(i){const q=S.q.shift();if(!q)return;EV[q.id].ch[+i][1](q.d);closeSheet();save();render();if(S.q.length)showEvent()}
+
+/* ---------- people ---------- */
+function addPet(sp,age){const life={Dog:R(11,15),Cat:R(13,18),Rabbit:R(8,11),Parrot:R(30,50)}[sp];const n=pick(['Biscuit','Pepper','Mango','Ziggy','Luna','Rocket','Olive','Bean','Waffles','Nugget','Pickles','Juno']);S.r.push({id:uid(),role:'Pet',sp,first:n,last:'',age,life,rel:R(70,95),alive:true});log(`You adopted a ${sp.toLowerCase()} named ${n}.`,'good')}
+function newKid(){const sx=pr(.5)?'m':'f';const k=person(sx==='m'?'Son':'Daughter',sx,0,P().last,{rel:R(80,100)});S.r.push(k);st('hap',12);log(`You welcomed a baby ${sx==='m'?'boy':'girl'}, ${k.first}!`,'good')}
+const ORDER=['Mother','Father','Spouse','Partner','Son','Daughter','Brother','Sister','Friend','Pet'];
+function openRels(){
+ const rs=S.r.filter(r=>r.alive).sort((a,b)=>ORDER.indexOf(a.role)-ORDER.indexOf(b.role));
+ sheet('People',`${rs.length?'':'<p>No one around right now.</p>'}<div class="list">${rs.map(r=>`<button class="opt" data-a="who" data-x="${r.id}"><span class="l"><b>${esc(r.first)} ${esc(r.last)}</b><small>${r.role==='Pet'?esc(r.sp):r.role} · age ${r.age}</small></span><span style="width:38%">${bar('',r.rel)}</span></button>`).join('')}</div>`);
+}
+function relActs(r){
+ const h=r.role!=='Pet',p=P(),a=[];
+ if(h){a.push(['time','Spend time together'],['talk','Have a conversation'],['comp','Compliment them'],['gift','Give a gift ($100)'])}
+ if((r.role==='Mother'||r.role==='Father'))a.push(['money','Ask for money']);
+ if(r.role==='Partner'){a.push(['date','Go on a date']);if(p.age>=18)a.push(['prop','Propose'])}
+ if(r.role==='Spouse')a.push(['date','Go on a date'],['baby','Try for a baby']);
+ if(r.role==='Pet')a.push(['play','Play together'],['vet','Vet visit ($200)']);
+ if(h)a.push(['argue','Start an argument']);
+ if(r.role==='Partner')a.push(['brk','Break up']);
+ if(r.role==='Spouse')a.push(['div','Ask for a divorce']);
+ if(r.role==='Friend')a.push(['end','End the friendship']);
+ return a;
+}
+function openWho(id){
+ const r=S.r.find(x=>x.id===+id);if(!r)return;
+ sheet(`${r.first} ${r.last}`.trim(),`<div class="card"><p>${r.role==='Pet'?esc(r.sp):r.role} · age ${r.age}</p>${bar('Relationship',r.rel)}<p class="toast" id="nt"></p></div><div class="list">${relActs(r).map(a=>`<button class="opt" data-a="ri" data-x="${r.id}:${a[0]}"><span class="l">${a[1]}</span></button>`).join('')}</div>`);
+}
+function ri(x){
+ const [id,k]=x.split(':'),r=S.r.find(z=>z.id===+id),p=P();if(!r)return;
+ const free=['argue','brk','div','end','prop','baby','money','gift','vet'];
+ if(!free.includes(k)&&!once('r'+id+k)){note(`You already did that with ${r.first} this year.`);return}
+ const N=r.first;let t='';
+ switch(k){
+  case 'time':r.rel=cl(r.rel+R(4,10));st('hap',2);t=`You spent quality time with ${N}.`;break;
+  case 'talk':if(pr(.8)){r.rel=cl(r.rel+R(2,6));t=`You had a nice talk with ${N} about ${pick(['movies','life','old memories','work','the weather','food'])}.`}else{r.rel=cl(r.rel-4);t=`Your chat with ${N} turned awkward.`}break;
+  case 'comp':r.rel=cl(r.rel+R(2,6));t=`You told ${N} they're ${pick(['awesome','so funny','a great cook','really smart','inspiring'])}.`;break;
+  case 'gift':if(!once('g'+id)){note('You already gave them a gift this year.');return}if(!cost(100))return;r.rel=cl(r.rel+R(6,12));t=`You gave ${N} a ${pick(['scarf','book','watch','plant','candle','board game'])}.`;break;
+  case 'money':if(!once('m'+id)){note(`${N} said they already helped you this year.`);return}
+   if(r.rel>55&&pr(.4+p.wealth/10)){const m=R(1,10)*50*p.wealth*(p.age>=18?5:1);p.money+=m;t=`${N} gave you ${fm(m)}.`}else{r.rel=cl(r.rel-5);t=`${N} said no.`}break;
+  case 'date':r.rel=cl(r.rel+R(5,10));st('hap',4);if(p.age>=18)p.money-=R(50,200);t=`You took ${N} to ${pick(['a fancy dinner','the movies','a picnic','an escape room','a concert'])}.`;break;
+  case 'prop':if(r.rel>65&&pr(.75)){r.role='Spouse';const w=Math.min(Math.max(p.money*.1,0),20000);p.money-=Math.round(w);st('hap',14);t=`${N} said yes! You got married${w>0?` (wedding cost ${fm(w)})`:''}.`}else{r.rel=cl(r.rel-15);st('hap',-8);t=`${N} said no to your proposal. Ouch.`}break;
+  case 'baby':if(!once('b'+id)){note('You already tried this year.');return}if(pr(p.age<42?.55:.15))newKid();else t='No baby this time.';break;
+  case 'play':r.rel=cl(r.rel+R(5,10));st('hap',3);t=`You played with ${N}.`;break;
+  case 'vet':if(!once('v'+id)){note('Already at the vet this year.');return}if(!cost(200))return;r.life++;r.rel=cl(r.rel+4);t=`${N} got a clean bill of health.`;break;
+  case 'argue':r.rel=cl(r.rel-R(6,14));st('hap',-3);t=`You argued with ${N} about ${pick(['money','chores','politics','nothing at all'])}.`;break;
+  case 'brk':r.alive=false;r.role='Ex';st('hap',-6);t=`You broke up with ${N}.`;break;
+  case 'div':{r.alive=false;r.role='Ex';const loss=Math.round(Math.max(p.money,0)*.4);p.money-=loss;st('hap',-10);t=`You divorced ${N}${loss?` and lost ${fm(loss)} in the settlement`:''}.`}break;
+  case 'end':r.alive=false;t=`You ended your friendship with ${N}.`;break;
+ }
+ if(t)log(t);save();render();if(r.alive)openWho(id);else openRels();
+ const n=el('nt');if(n&&t)n.textContent=t;
+}
+
+/* ---------- career ---------- */
+function jt(j){const d=j.pt?PT[j.i]:J[j.i];if(j.pt)return d[0];if(d[4])return d[4][j.lvl];return j.lvl?['','Senior ','Lead ','Head '][j.lvl]+d[0].toLowerCase():d[0]}
+function meets(q){const p=P();return(!q.age||p.age>=q.age)&&(!q.edu||p.edu>=q.edu)&&(!q.major||p.major===q.major)&&(!q.grad||p.grad===q.grad)&&(!q.sma||p.sma>=q.sma)&&(!q.hea||p.hea>=q.hea)&&(!q.loo||p.loo>=q.loo)}
+function reqT(q){const a=[];if(q.grad)a.push(GRAD[q.grad][3]);else if(q.major)a.push(`${q.major} degree`);else if(q.edu===2)a.push('University degree');else if(q.edu===1)a.push('High school diploma');if(q.sma)a.push(`smarts ${q.sma}+`);if(q.hea)a.push(`health ${q.hea}+`);if(q.loo)a.push(`looks ${q.loo}+`);if(q.age)a.push(`age ${q.age}+`);return a.join(', ')||'No requirements'}
+function openWork(){
+ const p=P();let h='';
+ if(p.jail){sheet('Career',`<div class="card"><h3>Prison</h3><p>${p.jail} year${p.jail>1?'s':''} left on your sentence. Try Activities for things to do inside.</p></div>`);return}
+ if(p.sch){h+=`<div class="card"><h3>${p.sch}${p.uni&&p.uni.major?' · '+p.uni.major:''}</h3>${bar('Grades',p.grades)}<div class="row"><button class="btn" data-a="sc" data-x="study">Study harder</button><button class="btn alt" data-a="sc" data-x="skip">Skip class</button>${p.age>=16?'<button class="btn alt" data-a="sc" data-x="drop">Drop out</button>':''}</div></div>`}
+ if(p.job){h+=`<div class="card"><h3>${esc(jt(p.job))}</h3><p>${fm(p.job.sal)} a year · ${p.job.yrs} year${p.job.yrs===1?'':'s'} in</p>${bar('Performance',p.job.perf)}<div class="row"><button class="btn" data-a="jb" data-x="hard">Work harder</button><button class="btn alt" data-a="jb" data-x="slack">Slack off</button><button class="btn alt" data-a="jb" data-x="raise">Ask for a raise</button><button class="btn alt" data-a="jb" data-x="quit">Quit</button>${p.age>=60&&!p.job.pt?'<button class="btn alt" data-a="jb" data-x="retire">Retire</button>':''}</div></div>`}
+ if(p.ret)h+=`<div class="card"><h3>Retired</h3><p>Pension ${fm(p.ret)} a year.</p></div>`;
+ if(!p.sch&&!p.job&&!p.ret)h+=`<div class="card"><h3>${p.age<5?'Just a little one':'Unemployed'}</h3><p>${p.age<14?'Jobs open up at 14.':'Pick something below.'}</p></div>`;
+ h+='<p class="toast" id="nt"></p>';
+ if(p.age>=18&&!p.sch){
+  const ed=[];
+  if(p.edu===0)ed.push(['ged','Get a GED','Test for a high school equivalency diploma','$150']);
+  if(p.edu===1)ed.push(['uni','University','Four-year bachelor\'s degree','$24k/yr']);
+  if(p.edu===2&&!p.grad)for(const g in GRAD)ed.push(['g:'+g,GRAD[g][0],`${GRAD[g][1]} years`,fm(GRAD[g][2])+'/yr']);
+  if(ed.length)h+=`<h3>Education</h3><div class="list">${ed.map(e=>`<button class="opt" data-a="ed" data-x="${e[0]}"><span class="l"><b>${e[1]}</b><small>${e[2]}</small></span><span class="r">${e[3]}</span></button>`).join('')}</div>`;
+ }
+ if(p.age>=14&&!p.ret){
+  h+=`<h3>Part-time jobs</h3><div class="list">${PT.map((j,i)=>`<button class="opt" data-a="ap" data-x="p${i}"><span class="l"><b>${j[0]}</b><small>Fits around school</small></span><span class="r">${fm(j[1])}</span></button>`).join('')}</div>`;
+  if(p.age>=18)h+=`<h3>Full-time jobs</h3><div class="list">${J.map((j,i)=>[j,i]).sort((a,b)=>meets(b[0][2])-meets(a[0][2])).map(([j,i])=>`<button class="opt" data-a="ap" data-x="f${i}" ${meets(j[2])&&!p.sch?'':'disabled'}><span class="l"><b>${j[4]?j[4][0]:j[0]}</b><small>${reqT(j[2])}${p.sch?' · finish school first':''}</small></span><span class="r">${fm(j[1])}</span></button>`).join('')}</div>`;
+ }
+ sheet('Career',h);
+}
+function sc(k){
+ const p=P();let t;
+ if(k==='drop'){p.sch=null;p.uni=null;st('hap',-2);t='You dropped out of school.'}
+ else{if(!once('sc'+k)){note('You already did that this year.');return}
+  if(k==='study'){p.grades=cl(p.grades+R(5,12));st('sma',R(1,3));st('hap',-1);t='You hit the books.'}
+  else{p.grades=cl(p.grades-R(5,12));st('hap',4);t='You skipped class and hung out instead.'}}
+ log(t);save();render();openWork();note(t);
+}
+function jb(k){
+ const p=P(),j=p.job;if(!j)return;let t;
+ if(k==='quit'){t=`You quit your job as ${jt(j)}.`;p.job=null;st('hap',2)}
+ else if(k==='retire'){p.ret=Math.round(j.sal*.4);t=`You retired. Pension: ${fm(p.ret)} a year.`;p.job=null;st('hap',8)}
+ else{if(!once('jb'+k)){note('You already did that this year.');return}
+  if(k==='hard'){j.perf=cl(j.perf+R(5,12));st('hap',-2);t='You put in extra hours.'}
+  if(k==='slack'){j.perf=cl(j.perf-R(5,12));st('hap',4);t='You coasted through the year.'}
+  if(k==='raise'){if(j.perf>60&&pr(.55)){j.sal=Math.round(j.sal*1.08);t=`Raise approved! Now ${fm(j.sal)}.`}else{j.perf=cl(j.perf-5);t='Your boss said no to a raise.'}}}
+ log(t);save();render();openWork();note(t);
+}
+function ap(x){
+ const p=P(),pt=x[0]==='p',i=+x.slice(1),d=pt?PT[i]:J[i];
+ if(!pt&&(!meets(d[2])||p.sch))return;
+ if(!once('ap'+x)){note('They already turned you down this year.');return}
+ const ch=(pt?.75:.62)+(p.sma-50)/160+(!pt&&d[2].grad?.2:0);
+ if(pr(ch)){
+  if(p.job)log(`You left your job as ${jt(p.job)}.`);
+  p.job={i,pt,lvl:0,yrs:0,perf:R(45,65),sal:Math.round(d[1]*(.9+Math.random()*.2)/100)*100,big:!pt&&d[3]};p.ret=0;
+  const t=`You were hired as ${pt?'a part-time':'a'} ${jt(p.job).toLowerCase()}!`;log(t,'good');st('hap',6);save();render();closeSheet();
+ }else{const t=`Your interview for ${d[0].toLowerCase()} didn't go well. No offer.`;log(t,'bad');save();render();openWork();note(t)}
+}
+function ed(x){
+ const p=P();
+ if(x==='ged'){if(!once('ged')){note('You can retake it next year.');return}p.money-=150;if(pr(.4+p.sma/150)){p.edu=1;log('You earned your GED!','good');closeSheet()}else{log('You failed the GED exam.','bad');openWork();note('You failed the GED exam.')}save();render();return}
+ if(x==='uni'){sheet('Choose a major',`<div class="list">${MAJORS.map(m=>`<button class="opt" data-a="maj" data-x="${m}"><span class="l">${m}</span></button>`).join('')}</div>`);return}
+ T.enr={t:x.slice(2)};payOpts();
+}
+function payOpts(){
+ const p=P(),g=T.enr.t==='uni'?['University',4,24000]:GRAD[T.enr.t],tot=g[1]*g[2],par=alive(['Mother','Father']);
+ const pr2=par.length&&p.wealth>=3&&par.some(r=>r.rel>50);
+ const sch=p.sma>=85&&p.grades>=75;
+ sheet(g[0],`<div class="card"><p>${T.enr.major?esc(T.enr.major)+' · ':''}${g[1]} years · total ${fm(tot)}</p><p class="toast" id="nt"></p></div><div class="list">
+ <button class="opt" data-a="pay" data-x="sch" ${sch?'':'disabled'}><span class="l"><b>Scholarship</b><small>Needs smarts 85+ and strong grades</small></span><span class="r">Free</span></button>
+ <button class="opt" data-a="pay" data-x="par" ${pr2&&T.enr.t==='uni'?'':'disabled'}><span class="l"><b>Ask your parents</b><small>Only if they can afford it and like you</small></span></button>
+ <button class="opt" data-a="pay" data-x="cash" ${p.money>=tot?'':'disabled'}><span class="l"><b>Pay cash</b><small>You have ${fm(p.money)}</small></span><span class="r">${fm(tot)}</span></button>
+ <button class="opt" data-a="pay" data-x="loan"><span class="l"><b>Student loans</b><small>Repaid from future income, 4% interest</small></span><span class="r">${fm(tot)}</span></button></div>`);
+}
+function pay(x){
+ const p=P(),e=T.enr,g=e.t==='uni'?['University',4,24000]:GRAD[e.t],tot=g[1]*g[2];
+ if(!once('enr')){note('Applications are closed until next year.');return}
+ const acc=e.t==='uni'?.25+p.grades/160+p.sma/250:e.t==='med'?(p.sma-40)/60:e.t==='law'?(p.sma-30)/60:.4+p.sma/200;
+ const okMajor=e.t!=='med'||['Biology','Nursing'].includes(p.major);
+ if(!okMajor||!pr(acc)){const t=`${g[0]} rejected your application.${okMajor?'':' Med schools want a Biology or Nursing degree.'}`;log(t,'bad');save();render();closeSheet();return}
+ if(x==='par'&&!pr(.7)){log('Your parents said they can\'t cover it. You took out loans instead.');x='loan'}
+ if(x==='cash')p.money-=tot;if(x==='loan')p.debt+=tot;
+ p.uni={t:e.t,major:e.major||null,left:g[1]};p.sch=e.t==='uni'?'University':g[0];p.grades=R(50,75);
+ log(`You were accepted to ${g[0].toLowerCase()}${e.major?` to study ${e.major}`:''}! ${x==='sch'?'Full scholarship!':x==='par'?'Your parents are paying.':x==='loan'?`Loans: ${fm(tot)}.`:''}`,'good');st('hap',8);
+ save();render();closeSheet();
+}
+
+/* ---------- activities ---------- */
+const ACT=[
+ ['Mind & body',[['gym','Go to the gym','Health and looks',12],['lib','Visit the library','Smarts',6],['med','Meditate','Happiness',10],['doc','See a doctor','Treat illnesses, or a checkup',0],['surg','Plastic surgery','$8,000. Usually works.',18],['drv','Driving test','Get your license',16]]],
+ ['Social',[['club','Join a club','Make a new friend',6],['night','Night out','Party and maybe meet someone',18],['dating','Dating app','Find a partner',16],['trip','Vacation','Recharge',18],['pet','Adopt a pet','A new best friend',8]]],
+ ['Risky business',[['casino','Casino','Double or nothing',18],['lotto','Lottery ticket','$10 for a dream',18],['crime','Crime','Fast money, real consequences',12]]]
+];
+const CRIMES=[['shop','Shoplift',.25,50,400,[0,1]],['pick','Pickpocket',.3,20,700,[1,1]],['burg','Burglary',.4,500,15000,[1,4]],['gta','Steal a car',.45,3000,25000,[2,5]],['bank','Rob a bank',.65,50000,500000,[8,20]]];
+function openActs(){
+ const p=P();
+ if(p.jail){sheet('Prison',`<p class="toast" id="nt"></p><div class="list">${[['pw','Work out in the yard'],['pl','Read in the prison library'],['pe','Attempt an escape'],['pr','Start a riot']].map(a=>`<button class="opt" data-a="pa" data-x="${a[0]}"><span class="l">${a[1]}</span></button>`).join('')}</div>`);return}
+ sheet('Activities',`<p class="toast" id="nt"></p>`+ACT.map(([g,l])=>`<h3>${g}</h3><div class="list">${l.filter(a=>p.age>=a[3]&&!(a[0]==='drv'&&p.lic)&&!(a[0]==='dating'&&spouse())).map(a=>`<button class="opt" data-a="ac" data-x="${a[0]}"><span class="l"><b>${a[1]}</b><small>${a[2]}</small></span></button>`).join('')||'<p>Nothing yet. Grow up a little.</p>'}</div>`).join('')+'<h3>Start over</h3><div class="row"><button class="btn alt" data-a="new">Start a brand new life</button></div>');
+}
+function done(t,c){log(t,c);save();render();note(t)}
+function ac(k){
+ const p=P();
+ switch(k){
+  case 'gym':if(!once(k))return note('You already worked out hard this year.');st('hea',R(2,6));st('loo',R(0,3));st('hap',1);return done('You hit the gym all year.');
+  case 'lib':if(!once(k))return note('You already read a stack of books this year.');st('sma',R(2,6));return done(`You read ${pick(['a mystery novel','a history book','a book on astronomy','a self-help book','poetry'])} at the library.`);
+  case 'med':if(!once(k))return note('You already found your zen this year.');st('hap',R(2,6));st('hea',1);return done('You meditated. You feel calmer.');
+  case 'doc':return openDoc();
+  case 'surg':if(!once(k))return note('Your surgeon says wait a year.');if(!cost(8000))return;if(pr(.85)){st('loo',R(6,18));return done('The surgery went great. You look fantastic.','good')}st('loo',-R(10,25));st('hap',-10);return done('The surgery was botched.','bad');
+  case 'drv':if(!once(k))return note('You can retake it next year.');if(pr(.45+p.sma/250)){p.lic=1;st('hap',5);closeSheet();return done('You passed your driving test!','good')}return done('You failed your driving test.','bad');
+  case 'club':{if(!once(k))return note('You already joined a club this year.');const sx=pr(.5)?'m':'f',f=person('Friend',sx,Math.max(6,p.age+R(-3,3)),pick(LN),{rel:R(50,75)});S.r.push(f);st('hap',3);return done(`You joined the ${pick(['chess','hiking','book','running','robotics','film','cooking'])} club and befriended ${f.first}.`,'good')}
+  case 'night':if(!once(k))return note('You need a year to recover from the last one.');p.money-=R(60,250);st('hap',R(3,8));if(pr(.08)){st('hea',-10);return done('A bar fight broke out. You caught a stray punch.','bad')}if(!spouse()&&pr(.15)){const sx=p.sex==='m'?'f':'m',n=person('Partner',sx,p.age+R(-4,4),pick(LN));S.r.push(n);return done(`You met ${n.first} on the dance floor and started dating.`,'good')}return done('You danced until 3 a.m.');
+  case 'dating':return openDating();
+  case 'trip':return sheet('Vacation',`<p class="toast" id="nt"></p><div class="list">${[['Weekend getaway',1500,6],['Beach resort week',6000,12],['Around-the-world trip',40000,25]].map((v,i)=>`<button class="opt" data-a="trip" data-x="${i}"><span class="l"><b>${v[0]}</b><small>+${v[2]} happiness</small></span><span class="r">${fm(v[1])}</span></button>`).join('')}</div>`);
+  case 'pet':return sheet('Adopt a pet',`<p class="toast" id="nt"></p><div class="list">${[['Dog',300],['Cat',150],['Rabbit',80],['Parrot',900]].map(v=>`<button class="opt" data-a="adopt" data-x="${v[0]}"><span class="l"><b>${v[0]}</b></span><span class="r">${fm(v[1])}</span></button>`).join('')}</div>`);
+  case 'casino':return sheet('Casino',`<div class="card"><p>Pick a bet. You win a bit less than half the time.</p><p>Cash: <b>${fm(p.money)}</b></p><p class="toast" id="nt"></p></div><div class="row">${[100,1000,10000,100000].map(b=>`<button class="btn" data-a="bet" data-x="${b}" ${p.money>=b?'':'disabled'}>Bet ${fm(b)}</button>`).join('')}</div>`);
+  case 'lotto':{p.money-=10;const r=Math.random();if(r<.00002){p.money+=25000000;st('hap',30);return done('JACKPOT! You won $25,000,000!','good')}if(r<.002){p.money+=5000;return done('You matched five numbers and won $5,000!','good')}if(r<.06){p.money+=20;return done('You won $20. Almost broke even.')}return done('Not a winner.')}
+  case 'crime':return sheet('Crime',`<div class="card"><p>Odds of getting caught are listed. Getting caught means prison${p.age<18?' (juvie, for you)':''}.</p><p class="toast" id="nt"></p></div><div class="list">${CRIMES.map(c=>`<button class="opt" data-a="crime" data-x="${c[0]}"><span class="l"><b>${c[1]}</b><small>${Math.round(c[2]*100)}% risk · ${fm(c[3])} to ${fm(c[4])}</small></span></button>`).join('')}</div>`);
+ }
+}
+function openDoc(){
+ const p=P();
+ sheet('Doctor',`<p class="toast" id="nt"></p><div class="list">${p.ill.map((i,n)=>`<button class="opt" data-a="treat" data-x="${n}"><span class="l"><b>Treat ${esc(i.n)}</b><small>${Math.round(i.c*100)}% chance it works</small></span><span class="r">${fm(i.cost)}</span></button>`).join('')}<button class="opt" data-a="treat" data-x="chk"><span class="l"><b>General checkup</b><small>A small health boost</small></span><span class="r">$100</span></button></div>`);
+}
+function treat(x){
+ const p=P();
+ if(x==='chk'){if(!once('chk'))return note('Already had your checkup this year.');if(!cost(100))return;st('hea',R(1,4));return done('Your checkup went well.')}
+ const i=p.ill[+x];if(!i)return;if(!once('tr'+i.n))return note('Your doctor wants to wait a year before trying again.');if(!cost(i.cost))return;
+ if(pr(i.c)){p.ill.splice(+x,1);st('hap',5);st('hea',4);log(`Your treatment for ${i.n} worked!`,'good')}else log(`The treatment for ${i.n} didn't work.`,'bad');
+ save();render();openDoc();
+}
+function openDating(){
+ const p=P(),sx=p.sex==='m'?'f':'m';
+ T.dates=[0,1,2].map(()=>person('Partner',pr(.9)?sx:p.sex,Math.max(16,p.age+R(-5,5)),pick(LN)));
+ sheet('Dating app',`<p class="toast" id="nt"></p><div class="list">${T.dates.map((d,i)=>`<button class="opt" data-a="swipe" data-x="${i}"><span class="l"><b>${d.first} ${d.last}, ${d.age}</b><small>Looks ${d.loo} · Smarts ${d.sma} · into ${pick(['hiking','true crime','cooking','video games','jazz','gardening','tennis'])}</small></span><span class="r">Ask out</span></button>`).join('')}</div>`);
+}
+function swipe(i){
+ const p=P(),d=T.dates&&T.dates[+i];if(!d)return;if(!once('swipe'))return note('No more matches this year.');
+ if(pr(.3+(p.loo-d.loo)/150+.2)){S.r.push(d);st('hap',6);closeSheet();done(`You hit it off with ${d.first}. You're dating now!`,'good')}else done(`${d.first} left you on read.`,'bad');
+}
+function trip(i){const v=[['a weekend getaway',1500,6],['a week at a beach resort',6000,12],['a trip around the world',40000,25]][+i];if(!once('trip'))return note('You already took a vacation this year.');if(P().money<v[1])return note("You can't afford that.");P().money-=v[1];st('hap',v[2]);st('hea',2);done(`You went on ${v[0]}.`,'good')}
+function adopt(sp){const c={Dog:300,Cat:150,Rabbit:80,Parrot:900}[sp];if(!once('adopt'))return note('One new pet a year is plenty.');if(!cost(c))return;addPet(sp,sp==='Parrot'?R(1,10):R(0,3));st('hap',6);save();render();closeSheet()}
+function bet(b){const p=P();b=+b;if(p.money<b)return note("You can't cover that bet.");if(pr(.46)){p.money+=b;st('hap',3);log(`You won ${fm(b)} at the casino!`,'good')}else{p.money-=b;st('hap',-3);log(`You lost ${fm(b)} at the casino.`,'bad')}save();render();ac('casino')}
+function crime(k){
+ const p=P(),c=CRIMES.find(z=>z[0]===k);if(!once('cr'+k))return note('Lie low for the rest of the year.');
+ p.crimes++;p.karma-=6;
+ if(pr(c[2])){let y=R(c[5][0],c[5][1]);if(p.age<18)y=Math.min(y,2);
+  if(!y){closeSheet();return done(`You were caught trying to ${c[1].toLowerCase()}. You got off with a warning.`,'bad')}
+  p.jail=y;if(p.job){log(`You lost your job as ${jt(p.job)}.`,'bad');p.job=null}if(p.sch&&p.age<18)p.grades=cl(p.grades-20);if(p.uni){p.uni=null;p.sch=null}
+  st('hap',-20);closeSheet();return done(`You were caught! Sentenced to ${y} year${y>1?'s':''} in ${p.age<18?'juvenile detention':'prison'}.`,'bad');
+ }
+ const m=R(c[3],c[4]);p.money+=m;st('hap',2);done(`You pulled it off and got ${fm(m)}.`,'good');
+}
+function pa(k){
+ const p=P();if(!once('pa'+k)&&k!=='pe')return note('You already did that this year.');
+ if(k==='pw'){st('hea',R(2,5));st('loo',R(0,2));return done('You lifted weights in the yard.')}
+ if(k==='pl'){st('sma',R(2,5));return done('You read through half the prison library.')}
+ if(k==='pr'){if(pr(.6)){p.jail+=R(1,3);st('hea',-8);return done('The riot failed. More time added.','bad')}st('hap',4);return done('You started a riot. Chaos, but nobody pinned it on you.')}
+ if(k==='pe'){if(!once('esc'))return note('Guards are watching you too closely now.');if(pr(.12)){p.jail=0;closeSheet();return done('You escaped from prison! Keep your head down.','good')}p.jail+=R(2,5);return done('Your escape failed. Years added to your sentence.','bad')}
+}
+
+/* ---------- assets ---------- */
+function openAssets(){
+ const p=P();
+ let h=`<div class="card"><p>Cash</p><div class="big">${fm(p.money)}</div><p>Net worth ${fm(netWorth())}${p.debt?` · Student loans ${fm(p.debt)}`:''}</p><p class="toast" id="nt"></p></div>`;
+ if(S.a.length)h+=`<h3>You own</h3><div class="list">${S.a.map(a=>`<button class="opt" data-a="sell" data-x="${a.id}"><span class="l"><b>${esc(a.n)}</b><small>Worth ${fm(a.v)}${a.owed?` · mortgage ${fm(a.owed)}`:''}</small></span><span class="r">Sell</span></button>`).join('')}</div>`;
+ if(p.age<18){h+='<p>You can buy cars and homes once you turn 18.</p>';return sheet('Assets',h)}
+ h+=`<h3>Cars</h3><div class="list">${CARS.map((c,i)=>`<button class="opt" data-a="buy" data-x="c${i}" ${p.money>=c[1]?'':'disabled'}><span class="l"><b>${c[0]}</b><small>Cash only · $1,500/yr upkeep</small></span><span class="r">${fm(c[1])}</span></button>`).join('')}</div>`;
+ h+=`<h3>Homes</h3><div class="list">${HOUSES.map((c,i)=>{const cash=p.money>=c[1],mort=p.job&&!p.job.pt&&p.money>=c[1]*.2&&p.job.sal*4>=c[1]*.8;return`<button class="opt" data-a="buy" data-x="h${i}" ${cash||mort?'':'disabled'}><span class="l"><b>${c[0]}</b><small>${cash?'Pay cash':mort?`Mortgage with ${fm(c[1]*.2)} down`:`Need ${fm(c[1]*.2)} down and a solid salary`}</small></span><span class="r">${fm(c[1])}</span></button>`}).join('')}</div>`;
+ sheet('Assets',h);
+}
+function buy(x){
+ const p=P(),k=x[0],d=(k==='c'?CARS:HOUSES)[+x.slice(1)];
+ if(k==='c'&&!p.lic)return note('Get your driving license first (Activities).');
+ let owed=0;
+ if(p.money>=d[1])p.money-=d[1];else if(k==='h'&&p.job&&!p.job.pt&&p.money>=d[1]*.2&&p.job.sal*4>=d[1]*.8){p.money-=d[1]*.2;owed=d[1]*.8}else return note("You can't afford that.");
+ S.a.push({id:uid(),k,n:d[0],price:d[1],v:d[1],owed});st('hap',k==='c'?5:10);
+ log(`You bought a ${d[0].toLowerCase()} for ${fm(d[1])}${owed?' with a mortgage':''}.`,'good');save();render();openAssets();
+}
+function sell(id){
+ const i=S.a.findIndex(a=>a.id===+id);if(i<0)return;const a=S.a[i],gain=Math.round(a.v*(a.k==='c'?.9:.95))-(a.owed||0);
+ P().money+=gain;S.a.splice(i,1);log(`You sold your ${a.n.toLowerCase()} and cleared ${fm(gain)}.`);save();render();openAssets();
+}
+
+/* ---------- death & start ---------- */
+function showDeath(){
+ const p=P(),kids=S.r.filter(r=>r.alive&&(r.role==='Son'||r.role==='Daughter')),sp=S.r.find(r=>r.role==='Spouse');
+ const facts=[['Net worth',fm(netWorth())],['Education',['No diploma','High school','University'+(p.major?` (${p.major})`:''),GRAD[p.grad]?GRAD[p.grad][3]:''][p.edu]],['Last job',p.job?jt(p.job):p.ret?'Retired':'None'],['Spouse',sp?`${sp.first} ${sp.last}`:'Never married'],['Children',String(S.r.filter(r=>r.role==='Son'||r.role==='Daughter').length)],['Crimes',String(p.crimes)]];
+ sheet('Rest in peace',`<div class="pic">${avatar(p)}</div><div class="card"><h2 style="font-size:30px">${esc(p.first)} ${esc(p.last)}</h2><p>Died at ${p.age} from ${esc(S.dead.c)}. ${p.karma>65?'Remembered as a kind soul.':p.karma<30?'Not everyone misses them.':'Loved by family.'}</p></div><div class="card">${facts.map(f=>`<p><b>${f[0]}:</b> ${esc(f[1])}</p>`).join('')}</div>${kids.length?`<h3>Continue as your child</h3><div class="list">${kids.map(k=>`<button class="opt" data-a="heir" data-x="${k.id}"><span class="l"><b>${esc(k.first)} ${esc(k.last)}</b><small>${k.role}, age ${k.age} · inherits the estate</small></span></button>`).join('')}</div>`:''}<div class="row"><button class="btn" data-a="new">Start a new life</button></div>`,true);
+}
+function showStart(){
+ const sx=pr(.5)?'m':'f';
+ sheet('A new life',`<p>Pick who you'll be, or roll the dice.</p><div class="two"><div><label for="fn">First name</label><input id="fn" value="${nm(sx)}"></div><div><label for="ln">Last name</label><input id="ln" value="${pick(LN)}"></div></div><div class="two"><div><label for="sx">Sex</label><select id="sx"><option value="m"${sx==='m'?' selected':''}>Male</option><option value="f"${sx==='f'?' selected':''}>Female</option></select></div><div><label for="pl">Born in</label><select id="pl">${PLACES.map(p=>`<option>${esc(p)}</option>`).join('')}</select></div></div><div class="row"><button class="btn" data-a="go">Start life</button><button class="btn alt" data-a="roll">Randomize</button>${S&&!S.dead?'<button class="btn alt" data-a="close">Keep current life</button>':''}</div>`,!(S&&!S.dead));
+ el('pl').selectedIndex=R(0,PLACES.length-1);
+}
+function go(){const f={first:el('fn').value.trim().slice(0,20)||'Alex',last:el('ln').value.trim().slice(0,20)||pick(LN),sex:el('sx').value,place:el('pl').value};newLife(f)}
+
+/* ---------- render ---------- */
+function bar(l,v){const c=v<30?'var(--red)':v<60?'var(--sun)':'var(--teal)';return`<div class="bar">${l?`<div><span>${l}</span><span>${v}%</span></div>`:''}<i><b style="width:${v}%;background:${c}"></b></i></div>`}
+function avatar(p){
+ const a=p.age,g=a<3?0:a<13?1:a<20?2:a<60?3:4,sc=[.62,.78,.92,1,.97][g],sk=p.skin,hr=g===4?'#d9d5d0':p.hair,f=p.sex==='f';
+ const m=p.hap>66?'M42 65 Q50 74 58 65':p.hap>33?'M43 67 Q50 70 57 67':'M42 71 Q50 64 58 71';
+ const shirt=p.jail?'url(#stp)':p.shirt;
+ const back=f&&g>0?`<path d="M27 52 Q22 26 50 25 Q78 26 73 52 L76 ${g>1?92:80} Q50 98 24 ${g>1?92:80}Z" fill="${hr}"/>`:'';
+ const top=g===0?`<path d="M46 31 q4 -9 9 -3" stroke="${hr}" stroke-width="3" fill="none" stroke-linecap="round"/>`:f?`<path d="M27 52 Q25 26 50 25 Q75 26 73 52 Q68 36 52 34 Q40 40 27 52Z" fill="${hr}"/>`:`<path d="M28 47 Q27 24 50 24 Q73 24 72 47 Q66 33 50 34 Q36 33 28 47Z" fill="${hr}"/>`;
+ const beard=!f&&g>=3&&p.beard?`<path d="M31 56 Q33 81 50 82 Q67 81 69 56 Q63 70 50 72 Q37 70 31 56Z" fill="${hr}"/>`:'';
+ const gl=g===4?`<g fill="none" stroke="#3a2a24" stroke-width="1.6"><circle cx="42" cy="54" r="6"/><circle cx="58" cy="54" r="6"/><path d="M48 54h4"/></g>`:'';
+ return`<svg viewBox="0 0 100 124" role="img" aria-label="${esc(p.first)}, age ${a}"><defs><pattern id="stp" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#f4efe4"/><rect width="8" height="4" fill="#e9782a"/></pattern><clipPath id="hcl"><circle cx="50" cy="52" r="22"/></clipPath></defs>
+ <ellipse cx="50" cy="120" rx="${28*sc+4}" ry="4" fill="#00000030"/>
+ <g transform="translate(50 120) scale(${sc}) translate(-50 -120)"><g transform="translate(0 6)">${back}</g>
+ <path d="M20 120 Q20 89 50 87 Q80 89 80 120Z" fill="${shirt}"/><path d="M62 88 Q80 92 80 120 L67 120 Q68 100 62 88Z" fill="#00000026"/><path d="M41 88 Q50 96 59 88" fill="none" stroke="#ffffff55" stroke-width="2"/>
+ <rect x="44" y="72" width="12" height="18" rx="5" fill="${sk}"/>
+ <g transform="translate(0 6)"><circle cx="28" cy="55" r="4.5" fill="${sk}"/><circle cx="72" cy="55" r="4.5" fill="${sk}"/>
+ <circle cx="50" cy="52" r="22" fill="${sk}"/><circle cx="74" cy="62" r="22" fill="#00000014" clip-path="url(#hcl)"/><circle cx="41" cy="42" r="6" fill="#ffffff30"/>
+ <circle cx="42" cy="54" r="2.8" fill="#2a1d18"/><circle cx="58" cy="54" r="2.8" fill="#2a1d18"/><circle cx="43" cy="53" r=".9" fill="#fff"/><circle cx="59" cy="53" r=".9" fill="#fff"/>
+ <circle cx="36" cy="62" r="3.6" fill="#ff6a5a" opacity=".3"/><circle cx="64" cy="62" r="3.6" fill="#ff6a5a" opacity=".3"/>
+ ${beard}<path d="${m}" stroke="#7a2c22" stroke-width="2.4" fill="none" stroke-linecap="round"/>${top}${gl}</g></g></svg>`;
+}
+function occ(p){if(S.dead)return`Died at ${p.age}`;if(p.jail)return'In prison';if(p.job)return jt(p.job);if(p.ret)return'Retired';if(p.sch)return p.uni&&p.uni.major?`${p.uni.major} student`:p.sch;return p.age<5?'Toddler life':p.age<18?'Kid':'Unemployed'}
+function render(){
+ if(!S)return;const p=P();
+ el('hw').textContent=`${p.first} ${p.last}${S.gen>1?' · gen '+S.gen:''}`;
+ el('hc').textContent=fm(p.money);
+ el('av').innerHTML=avatar(p);el('tn').textContent=`${p.first}, ${p.age}`;el('ts').textContent=occ(p);
+ const L=S.log.slice(-60);
+ el('log').innerHTML=L.map(y=>`<div class="yr"><h3>Age ${y.a}</h3>${y.l.map(([t,c])=>`<p class="${c}">${esc(t)}</p>`).join('')||'<p class="mut">A quiet year.</p>'}</div>`).join('');
+ const lg=el('log');lg.scrollTop=lg.scrollHeight;
+ el('stats').innerHTML=[['Happiness',p.hap],['Health',p.hea],['Smarts',p.sma],['Looks',p.loo]].map(s=>bar(s[0],s[1])).join('');
+ el('ageb').disabled=!!S.dead;
+}
+function sheet(t,h,lock){el('sheet').innerHTML=`<div class="top"><h2>${esc(t)}</h2>${lock?'':'<button class="x" data-a="close" aria-label="Close">×</button>'}</div><div class="in">${h}</div>`;el('ov').hidden=false;el('ov').dataset.lock=lock?1:'';el('sheet').scrollTop=0}
+function closeSheet(){el('ov').hidden=true}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const A={age:ageUp,tab:x=>({work:openWork,assets:openAssets,rel:openRels,act:openActs})[x](),close:closeSheet,ch:choose,who:openWho,ri,sc,jb,ap,ed,maj:m=>{T.enr={t:'uni',major:m};payOpts()},pay,ac,treat,swipe,trip,adopt,bet,crime,pa,buy,sell,heir:x=>heir(+x),new:showStart,go,roll:showStart};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');
+ if(b&&!b.disabled){if(!S&&!['go','roll'].includes(b.dataset.a))return showStart();A[b.dataset.a](b.dataset.x);return}
+ if(e.target===el('ov')&&!el('ov').dataset.lock)closeSheet();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el('ov').hidden&&!el('ov').dataset.lock)closeSheet()});
+el('hw').addEventListener('click',()=>{if(S&&!S.dead)showStart()});
+
+function start(d){
+ if(d&&d.p)S=d;else{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)S=s}catch(e){}}
+ if(!S){showStart();return}
+ render();if(S.dead)showDeath();else if(S.q.length)showEvent();
+}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
