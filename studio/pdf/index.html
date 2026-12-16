@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Maker · Studio</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .page { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px; cursor: grab; position: relative; }
+  .page.dragging { opacity: .4; }
+  .page .thumb { aspect-ratio: 1 / 1.3; background: #fff; border-radius: 4px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .page .thumb img { max-width: 100%; max-height: 100%; }
+  .page .thumb .txt { color: #222; font-size: 8px; padding: 8px; white-space: pre-wrap; overflow: hidden; height: 100%; width: 100%; text-align: left; }
+  .page .meta { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .page .meta .acts { display: flex; gap: 4px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../">Studio</a>
+  <nav>
+    <a href="../generate/">Image Generator</a>
+    <a href="../enhance/">Portrait Enhancer</a>
+    <a class="on" href="./">PDF Maker</a>
+  </nav>
+</header>
+<main>
+  <h1>PDF Maker</h1>
+  <p class="sub">Add images or text pages, drag them into order, then download the PDF. Everything stays on your device.</p>
+  <div class="layout">
+    <div>
+      <div class="panel stack">
+        <h2>Add pages</h2>
+        <div class="drop" id="drop">Drop images here or <u>tap to choose</u></div>
+        <input type="file" id="file" accept="image/*" multiple hidden>
+        <details>
+          <summary>Add a text page</summary>
+          <div class="stack" style="margin-top:8px">
+            <input type="text" id="txtTitle" placeholder="Title (optional)">
+            <textarea id="txtBody" placeholder="Type or paste text…"></textarea>
+            <button id="addText">Add text page</button>
+          </div>
+        </details>
+      </div>
+      <div class="panel">
+        <h2>Settings</h2>
+        <label for="size">Page size</label>
+        <select id="size">
+          <option value="a4">A4</option>
+          <option value="letter" selected>US Letter</option>
+          <option value="fit">Fit each image</option>
+        </select>
+        <label for="orient">Orientation</label>
+        <select id="orient">
+          <option value="auto">Auto (match image)</option>
+          <option value="portrait">Portrait</option>
+          <option value="landscape">Landscape</option>
+        </select>
+        <label for="margin">Margin</label>
+        <select id="margin">
+          <option value="0">None</option>
+          <option value="18">Small</option>
+          <option value="36" selected>Medium</option>
+          <option value="72">Large</option>
+        </select>
+        <label for="quality">Image quality</label>
+        <select id="quality">
+          <option value="0.95">High (bigger file)</option>
+          <option value="0.85" selected>Balanced</option>
+          <option value="0.65">Small file</option>
+        </select>
+        <label for="name">File name</label>
+        <input type="text" id="name" value="document">
+        <div style="margin-top:14px" class="row">
+          <button class="primary" id="make" disabled>Download PDF</button>
+        </div>
+        <div class="status" id="status"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Pages <span id="count"></span></h2>
+      <div class="pages" id="pages"></div>
+      <div class="empty" id="empty">No pages yet.</div>
+    </div>
+  </div>
+</main>
+<script src="pdfwriter.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let pages = []; // {type:'image', src, w, h, name} | {type:'text', title, body}
+let dragIndex = null;
+
+function render() {
+  const el = $('pages');
+  el.innerHTML = '';
+  pages.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'page';
+    d.draggable = true;
+    const thumb = p.type === 'image'
+      ? `<img src="${p.src}" alt="">`
+      : `<div class="txt"><b>${esc(p.title)}</b>\n${esc(p.body)}</div>`;
+    d.innerHTML = `<div class="thumb">${thumb}</div>
+      <div class="meta"><span>${i + 1}</span><span class="acts">
+        <button class="small" data-a="up" title="Move earlier">◀</button>
+        <button class="small" data-a="down" title="Move later">▶</button>
+        <button class="small" data-a="del" title="Remove">✕</button></span></div>`;
+    d.addEventListener('click', (e) => {
+      const a = e.target.dataset.a;
+      if (a === 'del') pages.splice(i, 1);
+      else if (a === 'up' && i > 0) [pages[i - 1], pages[i]] = [pages[i], pages[i - 1]];
+      else if (a === 'down' && i < pages.length - 1) [pages[i + 1], pages[i]] = [pages[i], pages[i + 1]];
+      else return;
+      render();
+    });
+    d.addEventListener('dragstart', () => { dragIndex = i; d.classList.add('dragging'); });
+    d.addEventListener('dragend', () => d.classList.remove('dragging'));
+    d.addEventListener('dragover', (e) => e.preventDefault());
+    d.addEventListener('drop', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (dragIndex === null || dragIndex === i) return;
+      const [m] = pages.splice(dragIndex, 1);
+      pages.splice(i, 0, m);
+      dragIndex = null;
+      render();
+    });
+    el.appendChild(d);
+  });
+  $('empty').style.display = pages.length ? 'none' : 'block';
+  $('count').textContent = pages.length ? `(${pages.length})` : '';
+  $('make').disabled = !pages.length;
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function loadImage(src) {
+  return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+}
+async function addFiles(fileList) {
+  const files = [...fileList]; // copy now: the input gets cleared while we await
+  for (const f of files) {
+    if (!f.type.startsWith('image/')) continue;
+    const src = URL.createObjectURL(f);
+    try {
+      const im = await loadImage(src);
+      pages.push({ type: 'image', src, w: im.naturalWidth, h: im.naturalHeight, name: f.name });
+    } catch { $('status').textContent = `Couldn't read ${f.name}`; }
+  }
+  render();
+}
+
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+$('file').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
+['dragover', 'dragenter'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+drop.addEventListener('drop', (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+document.addEventListener('paste', (e) => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.length) addFiles(files);
+});
+
+$('addText').onclick = () => {
+  const title = $('txtTitle').value.trim(), body = $('txtBody').value;
+  if (!title && !body.trim()) return;
+  pages.push({ type: 'text', title, body });
+  $('txtTitle').value = ''; $('txtBody').value = '';
+  render();
+};
+
+const SIZES = { a4: [595.28, 841.89], letter: [612, 792] };
+
+async function toJpeg(src, quality) {
+  const im = await loadImage(src);
+  const c = document.createElement('canvas');
+  c.width = im.naturalWidth; c.height = im.naturalHeight;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); // flatten transparency
+  ctx.drawImage(im, 0, 0);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', quality));
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), w: c.width, h: c.height };
+}
+
+$('make').onclick = async () => {
+  const btn = $('make'), st = $('status');
+  btn.disabled = true; st.className = 'status'; st.textContent = 'Building PDF…';
+  try {
+    const size = $('size').value, orient = $('orient').value;
+    const margin = +$('margin').value, q = +$('quality').value;
+    const pdf = new PdfWriter();
+    for (const [i, p] of pages.entries()) {
+      st.textContent = `Building PDF… page ${i + 1} of ${pages.length}`;
+      if (p.type === 'image') {
+        const jpg = await toJpeg(p.src, q);
+        let pw, ph;
+        if (size === 'fit') {
+          // 1 px = 0.75 pt (96 dpi), capped so huge photos don't make giant pages
+          const s = Math.min(0.75, 1440 / Math.max(jpg.w, jpg.h));
+          pw = jpg.w * s + margin * 2; ph = jpg.h * s + margin * 2;
+        } else {
+          [pw, ph] = SIZES[size];
+          const land = orient === 'landscape' || (orient === 'auto' && jpg.w > jpg.h);
+          if (land) [pw, ph] = [ph, pw];
+        }
+        const aw = pw - margin * 2, ah = ph - margin * 2;
+        const s = Math.min(aw / jpg.w, ah / jpg.h);
+        const dw = jpg.w * s, dh = jpg.h * s;
+        pdf.addImagePage(pw, ph, jpg.bytes, jpg.w, jpg.h, margin + (aw - dw) / 2, margin + (ah - dh) / 2, dw, dh);
+      } else {
+        let [pw, ph] = SIZES[size === 'fit' ? 'letter' : size];
+        if (orient === 'landscape') [pw, ph] = [ph, pw];
+        pdf.addTextPages(pw, ph, Math.max(margin, 54), p.title, p.body);
+      }
+    }
+    const blob = pdf.toBlob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = ($('name').value.trim() || 'document').replace(/\.pdf$/i, '') + '.pdf';
+    a.click();
+    st.textContent = `Done: ${pdf.pageCount} page${pdf.pageCount > 1 ? 's' : ''}, ${(blob.size / 1024 / 1024).toFixed(2)} MB`;
+  } catch (err) {
+    console.error(err); st.className = 'status err'; st.textContent = 'Something went wrong: ' + err.message;
+  }
+  btn.disabled = false;
+};
+render();
+</script>
+</body>
+</html>
