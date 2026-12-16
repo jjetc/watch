@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portrait Enhancer · Studio</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .stage { position: relative; background: #0a0b0e; border-radius: 10px; overflow: hidden; user-select: none; touch-action: none;
+    display: flex; align-items: center; justify-content: center; min-height: 360px; }
+  .stage canvas { display: block; max-width: 100%; max-height: 72vh; }
+  .stage .before { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .stage .before canvas { clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0); }
+  .stage .handle { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; left: var(--hx, 50%); pointer-events: none; box-shadow: 0 0 6px rgba(0,0,0,.6); }
+  .stage .handle::after { content: '⇆'; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); background: #fff; color: #000;
+    width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .tag { position: absolute; top: 10px; padding: 3px 8px; font-size: 12px; background: rgba(0,0,0,.6); border-radius: 6px; pointer-events: none; }
+  .busy { position: absolute; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; gap: 10px; }
+  .busy.on { display: flex; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../">Studio</a>
+  <nav>
+    <a href="../generate/">Image Generator</a>
+    <a class="on" href="./">Portrait Enhancer</a>
+    <a href="../pdf/">PDF Maker</a>
+  </nav>
+</header>
+<main>
+  <h1>Portrait Enhancer</h1>
+  <p class="sub">Drop in a photo. <b>Auto Portrait</b> fixes the light and color, smooths skin while keeping eyes and hair sharp, and upscales 2×. Drag across the image to compare before and after.</p>
+  <div class="layout">
+    <div>
+      <div class="panel stack">
+        <div class="drop" id="drop">Drop a photo here or <u>tap to choose</u></div>
+        <input type="file" id="file" accept="image/*" hidden>
+        <h2 style="margin-top:14px">Style</h2>
+        <div class="chips" id="presets">
+          <button data-p="auto" class="on">Auto Portrait</button>
+          <button data-p="natural">Natural</button>
+          <button data-p="studio">Studio</button>
+          <button data-p="glam">Glam</button>
+          <button data-p="bw">Black &amp; White</button>
+          <button data-p="none">Original</button>
+        </div>
+      </div>
+      <div class="panel">
+        <details>
+          <summary>Fine-tune</summary>
+          <div id="sliders"></div>
+          <label for="upscale">Resolution</label>
+          <select id="upscale"><option value="1">Same size</option><option value="2" selected>2× upscale</option></select>
+        </details>
+      </div>
+      <div class="panel stack">
+        <h2>AI retouch (optional)</h2>
+        <p class="hint" style="margin:0">Sends the photo to OpenAI for a full studio-style retouch. You need your own OpenAI API key; it's saved only in this browser. Each image costs a few cents.</p>
+        <input type="password" id="aiKey" placeholder="OpenAI API key (sk-…)" autocomplete="off">
+        <details>
+          <summary>AI options</summary>
+          <label for="aiModel">Model</label>
+          <input type="text" id="aiModel" value="gpt-image-1">
+          <label for="aiPrompt">Instructions</label>
+          <textarea id="aiPrompt">Professionally retouch this portrait photo to look like a high-end studio headshot. Keep the person's identity, face shape, features, expression, hairstyle and clothing exactly the same. Improve lighting with soft, flattering key light, even out skin tone while keeping natural skin texture, sharpen the eyes, correct color, and gently clean up the background. Photorealistic, no artistic filters.</textarea>
+        </details>
+        <button id="aiGo">✨ AI retouch</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="stage" id="stage">
+        <div class="empty hint" id="placeholder">Your photo will appear here</div>
+      </div>
+      <div class="toolbar">
+        <button class="primary" id="dl" disabled>Download</button>
+        <select id="fmt" style="width:auto"><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option></select>
+        <button id="useResult" disabled title="Use the current result as the new starting photo">Keep and stack another edit</button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+  </div>
+</main>
+<script src="enhance.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const MAX_SIDE = 2400, MAX_OUT = 4096;
+const SLIDERS = [
+  ['exposure', 'Brightness', -50, 50], ['contrast', 'Contrast', 0, 60], ['levels', 'Auto light fix', 0, 100],
+  ['whiteBalance', 'Color cast fix', 0, 100], ['warmth', 'Warmth', -40, 40], ['vibrance', 'Vibrance', -100, 60],
+  ['smooth', 'Skin smoothing', 0, 100], ['clarity', 'Clarity', 0, 100], ['sharpen', 'Sharpness', 0, 100], ['vignette', 'Vignette', 0, 100],
+];
+let source = null, result = null, settings = Enhance.defaults(), preset = 'auto', timer = null;
+
+// Sliders
+const sl = $('sliders');
+for (const [k, name, min, max] of SLIDERS) {
+  sl.insertAdjacentHTML('beforeend', `<label for="s_${k}">${name}</label>
+    <div class="range-row"><input type="range" id="s_${k}" min="${min}" max="${max}"><output id="o_${k}"></output></div>`);
+  $('s_' + k).addEventListener('input', (e) => { settings[k] = +e.target.value; $('o_' + k).textContent = e.target.value; markCustom(); schedule(); });
+}
+function syncSliders() { for (const [k] of SLIDERS) { $('s_' + k).value = settings[k]; $('o_' + k).textContent = settings[k]; } }
+function markCustom() { document.querySelectorAll('#presets button').forEach((b) => b.classList.remove('on')); preset = 'custom'; }
+$('upscale').onchange = () => schedule();
+
+function presetSettings(p) {
+  const base = source ? Enhance.autoSettings(source.getContext('2d').getImageData(0, 0, source.width, source.height)) : Enhance.defaults();
+  switch (p) {
+    case 'natural': return { ...base, smooth: 25, sharpen: 40, clarity: 10, vignette: 8, contrast: 8, vibrance: Math.min(base.vibrance, 12) };
+    case 'studio': return { ...base, smooth: 55, sharpen: 60, clarity: 30, vignette: 28, contrast: 18, warmth: 6 };
+    case 'glam': return { ...base, smooth: 75, sharpen: 55, clarity: 25, vignette: 30, contrast: 22, vibrance: base.vibrance + 12, warmth: 10, exposure: base.exposure + 6 };
+    case 'bw': return { ...base, smooth: 40, sharpen: 65, clarity: 45, vignette: 35, contrast: 30, vibrance: -100, warmth: 0 };
+    case 'none': return { levels: 0, whiteBalance: 0, exposure: 0, contrast: 0, vibrance: 0, warmth: 0, smooth: 0, sharpen: 0, clarity: 0, vignette: 0 };
+    default: return base;
+  }
+}
+$('presets').onclick = (e) => {
+  const p = e.target.dataset.p; if (!p) return;
+  document.querySelectorAll('#presets button').forEach((b) => b.classList.toggle('on', b === e.target));
+  preset = p; settings = presetSettings(p); syncSliders(); schedule();
+};
+
+// Loading
+function loadFile(f) {
+  if (!f || !f.type.startsWith('image/')) return;
+  const im = new Image();
+  im.onload = () => {
+    const s = Math.min(1, MAX_SIDE / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    setSource(c);
+    URL.revokeObjectURL(im.src);
+  };
+  im.onerror = () => status("Couldn't open that image. (Some iPhone HEIC photos need to be exported as JPEG first.)", true);
+  im.src = URL.createObjectURL(f);
+}
+function setSource(c) {
+  source = c;
+  if (preset !== 'custom') settings = presetSettings(preset);
+  syncSliders(); schedule(0);
+}
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+$('file').onchange = (e) => { loadFile(e.target.files[0]); e.target.value = ''; };
+['dragover', 'dragenter'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+drop.addEventListener('drop', (e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
+document.addEventListener('paste', (e) => { const f = e.clipboardData?.files?.[0]; if (f) loadFile(f); });
+
+// Processing
+function status(msg, err) { $('status').textContent = msg; $('status').className = 'status' + (err ? ' err' : ''); }
+function schedule(delay = 250) { clearTimeout(timer); if (source) timer = setTimeout(process, delay); }
+function process() {
+  let up = +$('upscale').value;
+  if (Math.max(source.width, source.height) * up > MAX_OUT) up = Math.max(1, MAX_OUT / Math.max(source.width, source.height));
+  showBusy('Enhancing…');
+  setTimeout(() => {
+    const t0 = performance.now();
+    try {
+      result = Enhance.run(source, { ...settings, upscale: up });
+      showResult(result, source);
+      status(`${result.width}×${result.height}px · ${Math.round(performance.now() - t0)} ms`);
+    } catch (err) { console.error(err); status('Enhance failed: ' + err.message, true); }
+    hideBusy();
+  }, 30);
+}
+
+// Before/after stage
+const stage = $('stage');
+function showResult(after, before) {
+  stage.innerHTML = '';
+  const a = cloneCanvas(after);
+  const b = document.createElement('canvas');
+  b.width = after.width; b.height = after.height;
+  b.getContext('2d').drawImage(before, 0, 0, b.width, b.height);
+  const wrap = document.createElement('div'); wrap.className = 'before'; wrap.appendChild(b);
+  stage.append(a, wrap);
+  stage.insertAdjacentHTML('beforeend', `<div class="handle"></div><span class="tag" style="left:10px">Before</span><span class="tag" style="right:10px">After</span><div class="busy" id="busy"><span class="spinner"></span><span id="busyMsg"></span></div>`);
+  requestAnimationFrame(() => setSplit(0.5));
+  $('dl').disabled = false; $('useResult').disabled = false;
+}
+function cloneCanvas(c) { const n = document.createElement('canvas'); n.width = c.width; n.height = c.height; n.getContext('2d').drawImage(c, 0, 0); return n; }
+function setSplit(frac) {
+  const a = stage.querySelector(':scope > canvas'); if (!a) return;
+  const sr = stage.getBoundingClientRect(), ar = a.getBoundingClientRect();
+  const x = Math.max(ar.left, Math.min(ar.right, ar.left + ar.width * frac));
+  stage.style.setProperty('--hx', (x - sr.left) + 'px');
+  stage.style.setProperty('--split', ((x - ar.left) / ar.width * 100) + '%');
+}
+function onMove(e) {
+  const a = stage.querySelector(':scope > canvas'); if (!a) return;
+  const r = a.getBoundingClientRect();
+  setSplit((e.clientX - r.left) / r.width);
+}
+let dragging = false;
+stage.addEventListener('pointerdown', (e) => { dragging = true; stage.setPointerCapture(e.pointerId); onMove(e); });
+stage.addEventListener('pointermove', (e) => { if (dragging || e.pointerType === 'mouse') onMove(e); });
+stage.addEventListener('pointerup', () => { dragging = false; });
+function showBusy(msg) { const b = $('busy'); if (b) { b.classList.add('on'); $('busyMsg').textContent = msg; } else status(msg); }
+function hideBusy() { $('busy')?.classList.remove('on'); }
+
+$('dl').onclick = () => {
+  const fmt = $('fmt').value;
+  result.toBlob((blob) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'portrait-enhanced.' + (fmt === 'image/png' ? 'png' : 'jpg');
+    a.click();
+  }, fmt, 0.95);
+};
+$('useResult').onclick = () => {
+  let c = result;
+  if (Math.max(c.width, c.height) > MAX_SIDE) { // keep the working size manageable
+    const s = MAX_SIDE / Math.max(c.width, c.height);
+    c = document.createElement('canvas'); c.width = Math.round(result.width * s); c.height = Math.round(result.height * s);
+    c.getContext('2d').drawImage(result, 0, 0, c.width, c.height);
+  }
+  document.querySelector('#presets [data-p=none]').click();
+  setSource(cloneCanvas(c));
+  status('Kept. Now apply another style on top.');
+};
+
+// AI retouch (OpenAI image edit)
+$('aiKey').value = localStorage.getItem('studio.openaiKey') || '';
+$('aiKey').onchange = (e) => localStorage.setItem('studio.openaiKey', e.target.value.trim());
+$('aiModel').value = localStorage.getItem('studio.openaiImageModel') || $('aiModel').value;
+$('aiModel').onchange = (e) => localStorage.setItem('studio.openaiImageModel', e.target.value.trim());
+$('aiGo').onclick = async () => {
+  const key = $('aiKey').value.trim();
+  if (!source) return status('Add a photo first.', true);
+  if (!key) return status('Paste your OpenAI API key first (platform.openai.com → API keys).', true);
+  const btn = $('aiGo'); btn.disabled = true;
+  showBusy('AI retouching… this can take up to a minute');
+  try {
+    // Send the current (locally enhanced) image, capped at 1536px.
+    const base = result || source, s = Math.min(1, 1536 / Math.max(base.width, base.height));
+    const c = document.createElement('canvas'); c.width = Math.round(base.width * s); c.height = Math.round(base.height * s);
+    c.getContext('2d').drawImage(base, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    const fd = new FormData();
+    fd.append('model', $('aiModel').value.trim() || 'gpt-image-1');
+    fd.append('image', blob, 'portrait.png');
+    fd.append('prompt', $('aiPrompt').value);
+    fd.append('size', 'auto');
+    fd.append('quality', 'high');
+    const res = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: fd });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error?.message || res.statusText);
+    const item = json.data[0];
+    const im = new Image();
+    im.src = item.b64_json ? 'data:image/png;base64,' + item.b64_json : item.url;
+    await im.decode();
+    const out = document.createElement('canvas'); out.width = im.naturalWidth; out.height = im.naturalHeight;
+    out.getContext('2d').drawImage(im, 0, 0);
+    const before = source;
+    result = out;
+    showResult(out, before);
+    status('AI retouch done. Download it, or press "Keep and stack another edit" to refine it further.');
+  } catch (err) {
+    console.error(err); status('AI retouch failed: ' + err.message, true);
+  }
+  hideBusy(); btn.disabled = false;
+};
+syncSliders();
+// Image handed off from the generator
+const handoff = sessionStorage.getItem('studio.handoff');
+if (handoff) { sessionStorage.removeItem('studio.handoff'); fetch(handoff).then((r) => r.blob()).then((b) => loadFile(new File([b], 'generated.png', { type: b.type || 'image/png' }))); }
+</script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Generator · Studio</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .tile { position: relative; background: var(--panel-2); border-radius: 10px; overflow: hidden; aspect-ratio: var(--ar, 1); display: flex; align-items: center; justify-content: center; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+  .tile .acts { position: absolute; bottom: 8px; right: 8px; display: flex; gap: 6px; opacity: 0; transition: opacity .15s; }
+  .tile:hover .acts, .tile:focus-within .acts { opacity: 1; }
+  @media (hover: none) { .tile .acts { opacity: 1; } }
+  .tile .acts button { background: rgba(0,0,0,.65); border-color: transparent; }
+  .tile .err { color: var(--danger); font-size: 13px; padding: 12px; text-align: center; }
+  .viewer { position: fixed; inset: 0; background: rgba(0,0,0,.9); display: none; align-items: center; justify-content: center; z-index: 50; cursor: zoom-out; }
+  .viewer.on { display: flex; }
+  .viewer img { max-width: 95vw; max-height: 92vh; }
+  h2.hist { margin-top: 28px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../">Studio</a>
+  <nav>
+    <a class="on" href="./">Image Generator</a>
+    <a href="../enhance/">Portrait Enhancer</a>
+    <a href="../pdf/">PDF Maker</a>
+  </nav>
+</header>
+<main>
+  <h1>Image Generator</h1>
+  <p class="sub">Describe what you want to see. You get four versions; click one to view it full size.</p>
+  <div class="layout">
+    <div>
+      <div class="panel stack">
+        <label for="prompt" style="margin-top:0">Prompt</label>
+        <textarea id="prompt" placeholder="A cozy cabin in a snowy forest at night, warm light in the windows, northern lights overhead"></textarea>
+        <label>Style</label>
+        <div class="chips" id="styles">
+          <button data-s="" class="on">None</button>
+          <button data-s="ultra-realistic photograph, 85mm lens, natural light, high detail">Photo</button>
+          <button data-s="cinematic film still, dramatic lighting, shallow depth of field, color graded">Cinematic</button>
+          <button data-s="digital painting, concept art, highly detailed, artstation">Digital art</button>
+          <button data-s="anime style illustration, vibrant colors, clean line art">Anime</button>
+          <button data-s="3D render, octane, soft studio lighting, clay materials">3D</button>
+          <button data-s="watercolor painting, soft edges, paper texture">Watercolor</button>
+          <button data-s="minimal flat vector illustration, simple shapes, limited palette">Flat</button>
+        </div>
+        <label for="ar">Shape</label>
+        <select id="ar">
+          <option value="1024x1024">Square</option>
+          <option value="832x1216">Portrait</option>
+          <option value="1216x832">Landscape</option>
+          <option value="1344x768">Wide</option>
+        </select>
+        <label for="count">How many</label>
+        <select id="count"><option>1</option><option>2</option><option selected>4</option></select>
+        <button class="primary" id="go" style="width:100%;margin-top:14px">Generate</button>
+        <div class="status" id="status"></div>
+      </div>
+      <div class="panel stack">
+        <h2>Engine</h2>
+        <select id="engine">
+          <option value="free">Free (Pollinations · Flux): no key needed</option>
+          <option value="openai">OpenAI (your API key): best quality</option>
+        </select>
+        <div id="freeOpts">
+          <label for="freeModel">Model</label>
+          <select id="freeModel"><option value="flux">Flux</option><option value="turbo">Turbo (faster)</option></select>
+        </div>
+        <div id="openaiOpts" hidden>
+          <input type="password" id="key" placeholder="OpenAI API key (sk-…)" autocomplete="off">
+          <label for="model">Model</label>
+          <input type="text" id="model" value="gpt-image-1">
+          <label for="quality">Quality</label>
+          <select id="quality"><option value="low">Low (cheap)</option><option value="medium" selected>Medium</option><option value="high">High</option></select>
+          <p class="hint">Your key is saved only in this browser and sent only to OpenAI.</p>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="panel">
+        <div class="grid" id="grid"><div class="hint">Your images will show up here.</div></div>
+      </div>
+      <h2 class="hist sub">History</h2>
+      <div class="grid" id="history"></div>
+    </div>
+  </div>
+</main>
+<div class="viewer" id="viewer"><img id="viewerImg" alt=""></div>
+<script>
+const $ = (id) => document.getElementById(id);
+let style = '';
+const LS = (k, v) => v === undefined ? localStorage.getItem('studio.' + k) : localStorage.setItem('studio.' + k, v);
+
+$('styles').onclick = (e) => {
+  if (e.target.dataset.s === undefined) return;
+  style = e.target.dataset.s;
+  document.querySelectorAll('#styles button').forEach((b) => b.classList.toggle('on', b === e.target));
+};
+$('engine').value = LS('engine') || 'free';
+$('key').value = LS('openaiKey') || '';
+$('model').value = LS('openaiImageModel') || $('model').value;
+function syncEngine() { const o = $('engine').value === 'openai'; $('openaiOpts').hidden = !o; $('freeOpts').hidden = o; LS('engine', $('engine').value); }
+$('engine').onchange = syncEngine; syncEngine();
+$('key').onchange = (e) => LS('openaiKey', e.target.value.trim());
+$('model').onchange = (e) => LS('openaiImageModel', e.target.value.trim());
+$('prompt').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('go').click(); });
+
+function status(m, err) { $('status').textContent = m; $('status').className = 'status' + (err ? ' err' : ''); }
+
+function tile(container, ar, prompt) {
+  const t = document.createElement('div');
+  t.className = 'tile'; t.style.setProperty('--ar', ar);
+  t.innerHTML = '<span class="spinner"></span>';
+  container.appendChild(t);
+  return {
+    show(src, meta) {
+      t.innerHTML = `<img alt="">` +
+        `<div class="acts"><button class="small" data-a="dl">⬇ Save</button><button class="small" data-a="enh" title="Open in Portrait Enhancer">🧑‍🎨</button></div>`;
+      const img = t.querySelector('img');
+      img.src = src;
+      img.onclick = () => { $('viewerImg').src = src; $('viewer').classList.add('on'); };
+      t.querySelector('[data-a=dl]').onclick = () => download(src, prompt);
+      t.querySelector('[data-a=enh]').onclick = async () => {
+        try { sessionStorage.setItem('studio.handoff', await toDataUrl(src)); location.href = '../enhance/?from=gen'; }
+        catch { status('Could not hand off this image. Save it, then open it in the enhancer.', true); }
+      };
+      if (meta) saveHistory(meta);
+    },
+    fail(msg) { t.innerHTML = `<div class="err">${msg}</div>`; },
+  };
+}
+$('viewer').onclick = () => $('viewer').classList.remove('on');
+
+async function toDataUrl(src) {
+  if (src.startsWith('data:')) return src;
+  const b = await (await fetch(src)).blob();
+  return new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+}
+async function download(src, prompt) {
+  try {
+    const a = document.createElement('a');
+    a.href = src.startsWith('data:') ? src : URL.createObjectURL(await (await fetch(src)).blob());
+    a.download = (prompt || 'image').slice(0, 40).replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') + '.png';
+    a.click();
+  } catch { window.open(src, '_blank'); }
+}
+
+$('go').onclick = async () => {
+  const userPrompt = $('prompt').value.trim();
+  if (!userPrompt) return status('Type a prompt first.', true);
+  const prompt = style ? `${userPrompt}, ${style}` : userPrompt;
+  const [w, h] = $('ar').value.split('x').map(Number);
+  const n = +$('count').value;
+  const grid = $('grid'); grid.innerHTML = '';
+  const tiles = Array.from({ length: n }, () => tile(grid, `${w}/${h}`, userPrompt));
+  $('go').disabled = true; status('Generating…');
+  try {
+    if ($('engine').value === 'openai') await genOpenAI(prompt, w, h, tiles);
+    else await genFree(prompt, w, h, tiles);
+    const failed = grid.querySelectorAll('.err').length;
+    if (failed === n) status('No images came back. Check your connection or try again.', true);
+    else status(failed ? `${n - failed} of ${n} done. Tap an image to view it full size.` : 'Done. Tap an image to view it full size.');
+  } catch (err) { console.error(err); status(err.message, true); }
+  $('go').disabled = false;
+};
+
+function genFree(prompt, w, h, tiles) {
+  const model = $('freeModel').value;
+  return Promise.all(tiles.map((t) => new Promise((resolve) => {
+    const seed = Math.floor(Math.random() * 1e9);
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&model=${model}&nologo=true&enhance=true`;
+    const im = new Image();
+    im.onload = () => { t.show(url, { src: url, prompt, ar: `${w}/${h}` }); resolve(); };
+    im.onerror = () => { t.fail('The free service is busy. Try again in a moment.'); resolve(); };
+    im.src = url;
+  })));
+}
+
+async function genOpenAI(prompt, w, h, tiles) {
+  const key = $('key').value.trim();
+  if (!key) throw new Error('Paste your OpenAI API key under Engine (platform.openai.com → API keys).');
+  const size = w === h ? '1024x1024' : w > h ? '1536x1024' : '1024x1536';
+  const res = await fetch('https://api.openai.com/v1/images/generations', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+    body: JSON.stringify({ model: $('model').value.trim() || 'gpt-image-1', prompt, n: tiles.length, size, quality: $('quality').value }),
+  });
+  const json = await res.json();
+  if (!res.ok) { tiles.forEach((t) => t.fail('Failed')); throw new Error(json.error?.message || res.statusText); }
+  json.data.forEach((d, i) => {
+    const src = d.b64_json ? 'data:image/png;base64,' + d.b64_json : d.url;
+    // b64 images are large; keep them out of history storage, which only holds URLs
+    tiles[i]?.show(src, d.url ? { src: d.url, prompt, ar: size.replace('x', '/') } : null);
+  });
+}
+
+// History (free-engine URLs are stable: the same prompt and seed give the same image)
+function loadHistory() { try { return JSON.parse(LS('genHistory') || '[]'); } catch { return []; } }
+function saveHistory(item) { const h = loadHistory(); h.unshift(item); LS('genHistory', JSON.stringify(h.slice(0, 40))); renderHistory(); }
+function renderHistory() {
+  const el = $('history'); el.innerHTML = '';
+  const h = loadHistory();
+  if (!h.length) { el.innerHTML = '<div class="hint">Nothing yet.</div>'; return; }
+  h.forEach((it) => tile(el, it.ar, it.prompt).show(it.src));
+}
+renderHistory();
+</script>
+</body>
+</html>
