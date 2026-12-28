@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shellhold sky turtles</title>
+<meta name="claude:search" content="A base-building and raiding strategy game set on the back of a giant sky turtle. Collect amber and dew, grow buildings and bramble hedges, train animal raiders, attack twelve rival turtles or stand guard at home. Painted dusk sky, isometric town, tap and drag controls. City builder, tower defence, army raid game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Nunito+Sans:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Your turtle town"></canvas>
+<div id="hud">
+  <header id="top">
+    <div id="who"><h1>Shellhold</h1><p><span id="hl"></span><span id="gl"></span></p></div>
+    <div id="res"></div>
+  </header>
+  <button id="goal" data-a="goal"></button>
+  <div id="side"><button data-a="settings" aria-label="Settings and save"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+  <div id="sel" hidden></div>
+  <div id="place" hidden></div>
+  <nav id="nav">
+    <button class="big" data-a="raids"><canvas data-u="badger"></canvas><b>Raid</b></button>
+    <button data-a="guard"><canvas data-b="sling"></canvas><b>Guard</b></button>
+    <i></i>
+    <button data-a="army"><canvas data-u="hog"></canvas><b>Army</b></button>
+    <button class="big" data-a="build"><canvas data-b="store"></canvas><b>Build</b></button>
+  </nav>
+</div>
+<div id="war" hidden>
+  <header><div id="loot"></div><div id="clock"></div><div id="score"></div></header>
+  <p id="tip"></p>
+  <div id="wact"></div>
+  <div id="bar"></div>
+</div>
+<div id="toast" role="status"></div>
+<div id="veil" hidden><section id="sheet" role="dialog" aria-modal="true" aria-labelledby="st"><header><h2 id="st"></h2><button data-a="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button></header><div id="sb"></div></section></div>
+<script src="data.js"></script>
+<script src="battle.js"></script>
+<script src="art.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
