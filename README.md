@@ -8,7 +8,7 @@ Three creative tools that run entirely in the browser. They're plain HTML/JS, wi
 | **Portrait Enhancer** (`enhance/`) | Auto Portrait: light/color fix, edge-aware skin smoothing, clarity, sharpening, vignette, 2× upscale. Presets, fine-tune sliders, before/after slider. Optional AI retouch. | Nothing for local mode; OpenAI API key for AI retouch |
 | **PDF Maker** (`pdf/`) | Images and text pages → one PDF. Drag to reorder; page size, margins and quality settings. | Nothing (uses its own small PDF writer) |
 
-There's also a game, **Shellhold** (`shellhold/`): build a town on a sky turtle, train raiders, raid 12 rivals or endless random ones, and defend your own town. Balance numbers are in `data.js`, battle rules in `battle.js`, drawings in `art.js`, and menus and controls in `main.js`. Progress saves in the browser, with a save code for moving it to another device.
+There's also a game, **Shellhold** (`shellhold/`): build a town on a sky turtle, train raiders, hatch four dragons, brew spells, raid 16 rivals or endless random ones, fight the Storm Wyrm, and defend your own town. Balance numbers are in `data.js`, battle rules in `battle.js`, drawings in `art.js` and `wonders.js` (dragons, spells and the boss), and menus and controls in `main.js`. Progress saves in the browser, with a save code for moving it to another device.
 
 ## Run it
 

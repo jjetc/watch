@@ -176,8 +176,10 @@ const CRT = {
 function creature(c, u, t) { // c is already at the unit's ground point
   const T = U[u.k], m = u.move ? Math.sin(t * 14 + u.ph) : 0, a = u.swing > 0 ? Math.sin(u.swing / .25 * Math.PI) : 0;
   if (u.hid) { const r = rng(3); fill(c, el(0, 0, 13, 6), '#8a5a48'); for (let i = 0; i < 5; i++) fill(c, el(-9 + i * 4.5, -3 - Math.abs(Math.sin(t * 9 + i)) * 5, 3 + r() * 2), i % 2 ? '#b8805c' : '#6d4040'); return; }
-  c.save(); shadow(c, 0, 0, T.pop > 4 ? 17 : 11, T.pop > 4 ? 7 : 4.5); if (T.fly) c.translate(0, -34 + Math.sin(t * 3 + u.ph) * 4);
+  c.save(); const big = T.pop > 4 || T.hero; shadow(c, 0, 0, T.hero ? 28 : big ? 17 : 11, T.hero ? 11 : big ? 7 : 4.5); if (u.h) c.translate(0, -u.h); if (u.ghost) { c.globalAlpha = .5; glow(c, 0, -14, 26, 'rgba(180,160,255,.9)'); }
+  if (u.rush > 0) glow(c, 0, -12, 26, 'rgba(255,170,80,.7)'); if (T.fly) c.translate(0, -34 + Math.sin(t * 3 + u.ph) * 4);
   c.scale(u.dir || 1, 1); c.translate(0, -Math.abs(m) * (u.k === 'frog' ? 6 : 2)); c.rotate(m * .04); CRT[u.k](c, m * 2, a, t + u.ph); c.restore();
+  if (u.shield > 0) { const r = T.hero ? 48 : big ? 27 : 19, y = -(u.h || 0) - (T.fly ? 46 : r * .8); fill(c, el(0, y, r), 'rgba(150,230,255,.28)'); line(c, el(0, y, r), 'rgba(230,250,255,.85)', 2); }
 }
 
 // the sky and the turtle
