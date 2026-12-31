@@ -18,3 +18,22 @@ python3 -m http.server 8000
 Or turn on GitHub Pages for the repo (Settings → Pages → deploy from branch) to use it on your phone.
 
 API keys are stored only in your browser's localStorage and sent only to OpenAI.
+
+
+# Sorted
+
+A separate app in [`sorted/`](sorted/) for everyday problems. It works on phones and computers, and offline after the first visit.
+
+| Section | What it does |
+|---|---|
+| **Today** | Tasks, habits and bills due now, plus what's left until payday |
+| **Plan** | Type "call mom tomorrow 3pm" and it sets the date. Repeats, breaking big things into steps, and calendar export for phone alerts |
+| **Money** | Bills, subscriptions, spending, and how much is left once bills are paid |
+| **Habits** | Daily or several-times-a-day habits, streaks, sleep, mood and notes |
+| **Figure out** | Repair and paperwork guides, message drafts, decision comparison, and a handoff to Claude |
+
+Open `http://localhost:8000/sorted/` using the same server as above. Offline use and adding it to your home screen need HTTPS (such as GitHub Pages) or localhost.
+
+Data stays in the browser on that device; there is no account or syncing. Use **Backup** on the Today screen to save a copy or move it to another device.
+
+Tests: `node --test sorted/test/core.test.js`
